@@ -5,16 +5,16 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>The Risk Pool</title>
 <meta name="description" content="A learning-only video channel for breaks: actuarial work, health insurance, money, AI and sports numbers.">
-<meta name="theme-color" content="#08211b">
+<meta name="theme-color" content="#0a1511">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bricolage+Grotesque:opsz,wght@12..96,600..800&display=swap">
-<link rel="stylesheet" href="css/site.css?v=3">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&display=swap">
+<link rel="stylesheet" href="css/site.css?v=4">
 </head>
 <body>
 <header class="bar">
   <div class="wrap">
-    <button class="mark" id="home-btn" aria-label="The Risk Pool home"><i class="ball" data-n="8" aria-hidden="true"></i>The Risk Pool</button>
+    <button class="mark" id="home-btn" aria-label="The Risk Pool home"><i class="ball" data-n="8" aria-hidden="true"></i><span>The Risk Pool</span></button>
     <nav class="nav" aria-label="Channels">
       <button id="nav-lineup" aria-current="page">Lineup</button>
       <button id="nav-shorts">Shorts</button>
@@ -30,22 +30,21 @@
 <main class="wrap">
   <!-- HOME -->
   <div id="v-home">
-    <div class="desk">
+    <div class="table">
       <div class="start">
-        <h2>Pick a length and rack up some learning.</h2>
-        <p>Videos play back to back from your approved list, with a short recap card between them. No sidebar, no recommendations, nothing you didn't sign up for.</p>
+        <h1>How long is this break?</h1>
+        <p class="lede">Pick a length. Your approved channels play back to back, with a quick recap card between videos. Nothing else gets in.</p>
         <div class="lens">
-          <button class="len" data-min="20"><b>20<small>min</small></b><span>Quick break</span></button>
-          <button class="len" data-min="45"><b>45<small>min</small></b><span>Usual break</span></button>
-          <button class="len" data-min="60"><b>60<small>min</small></b><span>Long break</span></button>
+          <button class="len" data-min="20"><b>20</b><span>minutes</span></button>
+          <button class="len" data-min="45"><b>45</b><span>minutes</span></button>
+          <button class="len" data-min="60"><b>60</b><span>minutes</span></button>
         </div>
-        <div class="lanes" id="lane-toggles" aria-label="Lanes to include"></div>
       </div>
-      <div class="cred">
-        <h3>Credibility by lane</h3>
-        <p>Actuaries trust data more as exposure grows. Each bar fills by the same square-root rule they use and reaches full credibility at 10 hours.</p>
-        <div id="meters"></div>
-        <div class="formula">Z = min(1, √(hours ÷ 10)). The classic standard for claim counts is √(n ÷ 1,082).</div>
+      <div class="rackside">
+        <div class="rack" id="rack" role="group" aria-label="Lanes in this session"></div>
+        <p class="hint">Tap a ball to take that lane off the table. The 8 puts them all back.</p>
+        <div class="ledger" id="ledger"></div>
+        <p class="formula">Each bar fills the way actuaries weigh their own data: Z = √(hours ÷ 10), full trust at 10 hours. The classic standard for claim counts is √(n ÷ 1,082).</p>
       </div>
     </div>
 
@@ -65,16 +64,16 @@
 
   <!-- PLAYER -->
   <div id="v-player" hidden>
-    <div class="prog"><span id="p-elapsed">0:00</span><div class="track"><div class="fill" id="p-fill"></div></div><span id="p-target">45 min</span></div>
+    <div class="prog"><span id="p-elapsed">0:00</span><div class="track" aria-hidden="true"><div class="fill" id="p-fill"></div></div><span id="p-target">45 min</span></div>
     <div class="pl">
-      <div>
+      <div class="stage">
         <div class="screen" id="screen">
           <div id="yt"></div>
           <div id="orig" hidden>
             <canvas id="ocv"></canvas>
             <div class="lower"><div class="cap" id="o-cap"></div>
               <div class="lrow"><div class="beats" id="o-beats"></div>
-                <div class="octl"><button id="o-voice" aria-pressed="false">Read aloud: off</button><button id="o-pause">Pause</button><button id="o-next">Next ›</button></div></div></div>
+                <div class="octl"><button id="o-voice" aria-pressed="false">Read aloud: off</button><button id="o-pause">Pause</button><button id="o-next">Next</button></div></div></div>
           </div>
           <div class="recap" id="recap" hidden></div>
         </div>
@@ -110,9 +109,9 @@
   <p class="foot">Videos belong to their creators and play through YouTube's privacy-enhanced player. Recap cards marked "related idea" are written for this app, not quoted from the video. Progress is saved in this browser only.</p>
 </main>
 
-<script src="js/originals.js?v=3"></script>
-<script src="js/app.js?v=3"></script>
-<script src="js/shorts.js?v=3"></script>
+<script src="js/originals.js?v=4"></script>
+<script src="js/app.js?v=4"></script>
+<script src="js/shorts.js?v=4"></script>
 <script src="https://www.youtube.com/iframe_api"></script>
 </body>
 </html>

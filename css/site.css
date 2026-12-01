@@ -144,6 +144,8 @@ main section{margin-top:44px}
 .card .meta{display:flex;flex-direction:column;gap:5px;min-width:0;padding-inline:2px}
 .card .ttl{font-weight:600;font-size:15px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .card .ch{font-size:13.5px;color:var(--muted);display:flex;gap:7px;align-items:center;flex-wrap:wrap}
+.card .ch .age{color:var(--faint)}
+.thumb .seen.new{background:var(--primary);color:var(--on-primary)}
 .tag{font-size:11.5px;font-weight:600;background:var(--surface-2);color:var(--muted);border-radius:6px;padding:1px 6px}
 .card.watched .thumb{opacity:.6}
 .orig .thumb{display:grid;place-items:center;background:radial-gradient(circle at 30% 20%,color-mix(in srgb,var(--lc) 55%,#0d1015),#0d1015 80%)}

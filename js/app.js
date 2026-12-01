@@ -18,7 +18,7 @@
 
   /* ---------- data ---------- */
   let VIDEOS = [];
-  try { VIDEOS = await (await fetch("data/videos.json?v=4", { cache: "no-cache" })).json(); }
+  try { VIDEOS = await (await fetch("data/videos.json?v=6", { cache: "no-cache" })).json(); }
   catch (e) { $("#lib-grid").innerHTML = '<p class="empty">The video list didn\'t load. Open this page through its web address, not as a file on your computer.</p>'; }
   const ALL = [...VIDEOS, ...(window.ORIGINALS || [])];
   const byId = Object.fromEntries(ALL.map((v) => [v.id, v]));
@@ -33,6 +33,13 @@
   const mmss = (s) => { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60;
     return h ? `${h}:${String(m).padStart(2, "0")}:${String(x).padStart(2, "0")}` : `${m}:${String(x).padStart(2, "0")}`; };
   const mins = (s) => (s < 60 ? "1 min" : Math.round(s / 60) + " min");
+  // how long ago a video was uploaded, YouTube style
+  const daysOld = (d) => Math.floor((Date.now() - Date.parse(d + "T12:00:00")) / 86400000);
+  const ago = (d) => { const n = Math.max(0, daysOld(d));
+    if (n < 1) return "today"; if (n < 2) return "yesterday"; if (n < 14) return n + " days ago";
+    if (n < 60) return Math.floor(n / 7) + " weeks ago"; if (n < 730) return Math.floor(n / 30.4) + " months ago";
+    return Math.floor(n / 365) + " years ago"; };
+  const newest = (a, b) => (b.date || "").localeCompare(a.date || "");
 
   /* ---------- home ---------- */
   function renderStats() {
@@ -76,13 +83,13 @@
 
   function cardHTML(v) {
     const seen = P.watched[v.id];
-    const flags = `<span class="dur">${mmss(v.sec)}</span>${seen ? '<span class="seen">Watched</span>' : ""}`;
+    const flags = `<span class="dur">${mmss(v.sec)}</span>${seen ? '<span class="seen">Watched</span>' : v.date && daysOld(v.date) <= 7 ? '<span class="seen new">New</span>' : ""}`;
     const thumb = v.type === "original"
       ? `<div class="thumb"><em>Halftime original</em>${flags}</div>`
       : `<div class="thumb" style="background-image:url('${thumbUrl(v)}')">${flags}</div>`;
     return `<button class="card ${v.type === "original" ? "orig" : ""} ${seen ? "watched" : ""}" data-id="${esc(v.id)}" style="--lc:${LANES[v.lane].c}">
       ${thumb}<div class="meta"><span class="ttl">${esc(v.t)}</span>
-      <span class="ch">${ball(v.lane)}${esc(v.ch)}${v.tag ? `<span class="tag">${esc(v.tag)}</span>` : ""}</span></div></button>`;
+      <span class="ch">${ball(v.lane)}${esc(v.ch)}${v.date ? `<span class="age">${ago(v.date)}</span>` : ""}${v.tag ? `<span class="tag">${esc(v.tag)}</span>` : ""}</span></div></button>`;
   }
   let libFilter = "all";
   function renderFilters() {
@@ -91,7 +98,7 @@
   }
   $("#lib-filters").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; libFilter = b.dataset.f; renderFilters(); renderLibrary(); });
   function renderLibrary() {
-    const list = ALL.filter((v) => libFilter === "all" || (libFilter === "new" ? !P.watched[v.id] : v.lane === libFilter));
+    const list = ALL.filter((v) => libFilter === "all" || (libFilter === "new" ? !P.watched[v.id] : v.lane === libFilter)).sort(newest);
     $("#lib-grid").innerHTML = list.length ? list.map(cardHTML).join("") : '<p class="empty">You\'ve watched everything in this topic. Pick another one or rewatch something you saved.</p>';
     const favs = ALL.filter((v) => P.fav[v.id]);
     $("#fav-sec").hidden = !favs.length;
@@ -107,18 +114,25 @@
     // least-watched lane first (with a little shuffle so ties don't always go the same way)
     const jitter = Object.fromEntries(P.lanesOn.map((k) => [k, Math.random() * 900]));
     const lanes = P.lanesOn.slice().sort((a, b) => (P.laneSec[a] || 0) + jitter[a] - (P.laneSec[b] || 0) - jitter[b]);
-    const fresh = VIDEOS.filter((v) => lanes.includes(v.lane) && !P.watched[v.id]).sort(() => Math.random() - 0.5);
+    // AI changes fast: unwatched AI videos from the last 60 days come first, newest first
+    const recentAI = (v) => (v.lane === "ai" && v.date && daysOld(v.date) <= 60 ? v.date : "");
+    const fresh = VIDEOS.filter((v) => lanes.includes(v.lane) && !P.watched[v.id]).sort(() => Math.random() - 0.5)
+      .sort((a, b) => recentAI(b).localeCompare(recentAI(a)));
     const rewatch = VIDEOS.filter((v) => lanes.includes(v.lane) && P.watched[v.id]).sort((a, b) => P.watched[a.id].at - P.watched[b.id].at);
     const pool = [...fresh, ...rewatch];
-    const q = []; let remaining = minutes * 60, li = 0, videosSinceOrig = 0, longs = 0;
+    // AI gets two turns in each round of topics, spaced apart
+    const rot = lanes.slice(), ai = rot.indexOf("ai");
+    if (ai >= 0 && rot.length > 2) rot.splice((ai + Math.floor(rot.length / 2)) % rot.length + 1, 0, "ai");
+    // every break opens with the newest AI video you haven't seen
+    const q = []; let remaining = minutes * 60, li = Math.max(0, rot.indexOf("ai")), videosSinceOrig = 0, longs = 0;
     const LONG = 1300; // about 22 min: at most one of these per session, so it keeps moving
     const fits = (v, slack) => v.sec <= remaining + slack && !(v.sec > LONG && longs >= 1);
     while (remaining > 150 && pool.length) {
       let pick = null;
-      for (let k = 0; k < lanes.length && !pick; k++) {
-        const L = lanes[(li + k) % lanes.length];
+      for (let k = 0; k < rot.length && !pick; k++) {
+        const L = rot[(li + k) % rot.length];
         pick = pool.find((v) => v.lane === L && fits(v, 240));
-        if (pick) li = (li + k + 1) % lanes.length;
+        if (pick) li = (li + k + 1) % rot.length;
       }
       if (!pick) pick = pool.find((v) => fits(v, 240));
       if (!pick) break;
@@ -178,7 +192,7 @@
 
   function setNow(v) {
     $("#n-lane").innerHTML = ball(v.lane) + LANES[v.lane].name; $("#n-lane").style.setProperty("--lc", LANES[v.lane].c);
-    $("#n-title").textContent = v.t; $("#n-ch").textContent = v.ch + (v.tag ? " (" + v.tag.toLowerCase() + ")" : "");
+    $("#n-title").textContent = v.t; $("#n-ch").textContent = v.ch + (v.date ? ", " + ago(v.date) : "") + (v.tag ? " (" + v.tag.toLowerCase() + ")" : "");
     const f = $("#b-fav"); f.setAttribute("aria-pressed", !!P.fav[v.id]); f.textContent = P.fav[v.id] ? "Saved" : "Save";
   }
 

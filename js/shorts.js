@@ -1,4 +1,4 @@
-/* The Risk Pool: Shorts. A vertical, swipeable feed of approved short videos.
+/* Halftime: Shorts. A vertical, swipeable feed of approved short videos.
    One YouTube player at a time: it is created for the short on screen and removed when you move on. */
 (function () {
   const $ = (s) => document.querySelector(s);
@@ -38,7 +38,7 @@
     list = order();
     $("#feed").innerHTML = list.map(slide).join("") +
       `<section class="end"><h2>You're caught up.</h2><p class="note">That's every short on your approved list.</p>
-        <div class="next" style="justify-content:center"><button class="btn primary" id="sh-top">Watch again from the top</button><button class="btn" id="sh-lineup">Back to the lineup</button></div></section>`;
+        <div class="next" style="justify-content:center"><button class="btn primary" id="sh-top">Watch again from the top</button><button class="btn" id="sh-lineup">Back home</button></div></section>`;
     $("#sh-top").addEventListener("click", () => { $("#feed").scrollTo({ top: 0 }); });
     $("#sh-lineup").addEventListener("click", () => $("#nav-lineup").click());
     obs = new IntersectionObserver((entries) => {

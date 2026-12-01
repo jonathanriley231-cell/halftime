@@ -1,4 +1,4 @@
-/* Risk Pool Originals: short animated explainers that play between videos.
+/* Halftime Originals: short animated explainers that play between videos.
    Each original is a list of beats (caption + canvas scene). Scenes draw from (ctx, w, h, p),
    where p goes 0 → 1 across the beat. */
 (function () {
@@ -183,7 +183,7 @@
   window.ORIGINALS = [
     {
       id: "orig-pool", type: "original", lane: "health", sec: 63, src: "original",
-      t: "Why insurance works at all", ch: "Risk Pool Original",
+      t: "Why insurance works at all", ch: "Halftime Original",
       idea: "One person's health costs are a gamble: $0 or $50,000. A thousand people's average barely moves from year to year. That steady average, plus a little for admin, becomes the premium. That's the law of large numbers.",
       q: { ask: "If 1 in 100 people has a $50,000 claim each year (and nothing else happens), what pure premium covers the pool?", opts: ["$50", "$500", "$5,000"], a: 1, why: "1% × $50,000 = $500 per person. Collect $500 from 1,000 people = $500,000, enough for the 10 big claims." },
       scenes: poolScenes,
@@ -199,7 +199,7 @@
     },
     {
       id: "orig-lag", type: "original", lane: "act", sec: 54, src: "original",
-      t: "Why claims show up late", ch: "Risk Pool Original",
+      t: "Why claims show up late", ch: "Halftime Original",
       idea: "Claims are incurred on the date of care but paid weeks or months later. On June 30, most of June's claims haven't been paid yet. Actuaries estimate that missing piece, called IBNR (incurred but not reported), from how past months filled in: the lag triangle you built in your intern project.",
       q: { ask: "On June 30, roughly how much of June's eventual claims has been paid?", opts: ["Under a third", "About two thirds", "Almost all of it"], a: 0, why: "In your intern-sim data only about 28% of a month's claims were paid in that same month (lag 0). The rest is IBNR." },
       scenes: lagScenes,

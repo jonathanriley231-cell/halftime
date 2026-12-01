@@ -1,26 +1,29 @@
 /* The Risk Pool: home, library, session builder, player, recap cards, progress. */
 (async function () {
+  // each lane is a billiard ball: number + color
   const LANES = {
-    act:    { name: "Actuarial life",   c: "var(--act)" },
-    health: { name: "Health insurance", c: "var(--health)" },
-    money:  { name: "Money & Exam FM",  c: "var(--money)" },
-    ai:     { name: "AI & data",        c: "var(--ai)" },
-    sports: { name: "Sports & numbers", c: "var(--sports)" }
+    act:    { name: "Actuarial life",   n: 1, c: "var(--b1)" },
+    health: { name: "Health insurance", n: 2, c: "var(--b2)" },
+    money:  { name: "Money & Exam FM",  n: 3, c: "var(--b3)" },
+    ai:     { name: "AI & data",        n: 4, c: "var(--b4)" },
+    sports: { name: "Sports & numbers", n: 5, c: "var(--b5)" }
   };
   const LANE_KEYS = Object.keys(LANES);
   const $ = (s) => document.querySelector(s);
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const ball = (lane) => `<i class="ball" data-n="${LANES[lane].n}" style="--lc:${LANES[lane].c}" aria-hidden="true"></i>`;
+  const laneTag = (lane) => `<span class="lane">${ball(lane)}${LANES[lane].name}</span>`;
 
   /* ---------- data ---------- */
   let VIDEOS = [];
-  try { VIDEOS = await (await fetch("data/videos.json", { cache: "no-cache" })).json(); }
-  catch (e) { $("#lib-grid").innerHTML = '<p class="empty">The video list didn\'t load. Open this page through its web address (not as a file on your computer).</p>'; }
+  try { VIDEOS = await (await fetch("data/videos.json?v=3", { cache: "no-cache" })).json(); }
+  catch (e) { $("#lib-grid").innerHTML = '<p class="empty">The video list didn\'t load. Open this page through its web address, not as a file on your computer.</p>'; }
   const ALL = [...VIDEOS, ...(window.ORIGINALS || [])];
   const byId = Object.fromEntries(ALL.map((v) => [v.id, v]));
 
   /* ---------- progress (this browser only) ---------- */
   const KEY = "riskpool.v1";
-  const fresh = () => ({ watched: {}, fav: {}, laneSec: {}, totalSec: 0, points: 0, guessed: {}, lanesOn: LANE_KEYS.slice() });
+  const fresh = () => ({ watched: {}, fav: {}, laneSec: {}, totalSec: 0, points: 0, guessed: {}, lanesOn: LANE_KEYS.slice(), shortsSeen: {}, shortsFav: {} });
   let P = fresh();
   try { P = Object.assign(fresh(), JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) { /* private window etc. */ }
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(P)); } catch (e) {} };
@@ -28,25 +31,24 @@
   const mmss = (s) => { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60;
     return h ? `${h}:${String(m).padStart(2, "0")}:${String(x).padStart(2, "0")}` : `${m}:${String(x).padStart(2, "0")}`; };
   const mins = (s) => (s < 60 ? "1 min" : Math.round(s / 60) + " min");
-  const laneStyle = (lane) => `--lc:${LANES[lane].c}`;
 
   /* ---------- home ---------- */
   function renderStats() {
     $("#s-exp").textContent = (P.totalSec / 3600).toFixed(1);
-    $("#s-vid").textContent = Object.keys(P.watched).length;
+    $("#s-vid").textContent = Object.keys(P.watched).length + Object.keys(P.shortsSeen || {}).length;
     $("#s-pts").textContent = P.points;
   }
   function renderMeters() {
     $("#meters").innerHTML = LANE_KEYS.map((k) => {
       const hrs = (P.laneSec[k] || 0) / 3600, z = Math.min(1, Math.sqrt(hrs / 10));
-      return `<div class="meter" style="${laneStyle(k)}"><span class="lanechip">${LANES[k].name}</span>
-        <div class="track" role="progressbar" aria-label="${LANES[k].name} credibility" aria-valuemin="0" aria-valuemax="1" aria-valuenow="${z.toFixed(2)}"><div class="fill" style="width:${(z * 100).toFixed(1)}%"></div></div>
-        <span class="z">Z ${z.toFixed(2)} · ${hrs.toFixed(1)}h</span></div>`;
+      return `<div class="meter" style="--lc:${LANES[k].c}">${laneTag(k)}
+        <span class="z">Z = ${z.toFixed(2)} (${hrs.toFixed(1)} h)</span>
+        <div class="track" role="progressbar" aria-label="${LANES[k].name} credibility" aria-valuemin="0" aria-valuemax="1" aria-valuenow="${z.toFixed(2)}"><div class="fill" style="width:${(z * 100).toFixed(1)}%"></div></div></div>`;
     }).join("");
   }
   function renderLaneToggles() {
     $("#lane-toggles").innerHTML = LANE_KEYS.map((k) =>
-      `<button class="lt" style="${laneStyle(k)}" data-lane="${k}" aria-pressed="${P.lanesOn.includes(k)}">${LANES[k].name}</button>`).join("");
+      `<button class="lt" data-lane="${k}" aria-pressed="${P.lanesOn.includes(k)}">${ball(k)}${LANES[k].name}</button>`).join("");
   }
   $("#lane-toggles").addEventListener("click", (e) => {
     const b = e.target.closest(".lt"); if (!b) return;
@@ -58,12 +60,13 @@
 
   function cardHTML(v) {
     const seen = P.watched[v.id];
+    const flags = `<span class="dur">${mmss(v.sec)}</span>${seen ? '<span class="seen">Watched</span>' : ""}`;
     const thumb = v.type === "original"
-      ? `<div class="thumb"><em>Original</em><span class="dur">${mmss(v.sec)}</span>${seen ? '<span class="seen">Watched</span>' : ""}</div>`
-      : `<div class="thumb" style="background-image:url('https://i.ytimg.com/vi/${v.id}/mqdefault.jpg')"><span class="dur">${mmss(v.sec)}</span>${seen ? '<span class="seen">Watched</span>' : ""}</div>`;
-    return `<button class="card ${v.type === "original" ? "orig" : ""} ${seen ? "watched" : ""}" style="${laneStyle(v.lane)}" data-id="${esc(v.id)}">
-      ${thumb}<div class="meta"><span class="lanechip">${LANES[v.lane].name}</span><span class="ttl">${esc(v.t)}</span>
-      <span class="ch">${esc(v.ch)}${v.tag ? ` · <span class="tag">${esc(v.tag)}</span>` : ""}</span></div></button>`;
+      ? `<div class="thumb"><em>Risk Pool original</em>${flags}</div>`
+      : `<div class="thumb" style="background-image:url('https://i.ytimg.com/vi/${v.id}/mqdefault.jpg')">${flags}</div>`;
+    return `<button class="card ${v.type === "original" ? "orig" : ""} ${seen ? "watched" : ""}" data-id="${esc(v.id)}">
+      ${thumb}<div class="meta"><span class="ttl">${esc(v.t)}</span>
+      <span class="ch">${ball(v.lane)}${esc(v.ch)}${v.tag ? `<span class="tag">${esc(v.tag)}</span>` : ""}</span></div></button>`;
   }
   let libFilter = "all";
   function renderFilters() {
@@ -73,7 +76,7 @@
   $("#lib-filters").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; libFilter = b.dataset.f; renderFilters(); renderLibrary(); });
   function renderLibrary() {
     const list = ALL.filter((v) => libFilter === "all" || (libFilter === "new" ? !P.watched[v.id] : v.lane === libFilter));
-    $("#lib-grid").innerHTML = list.length ? list.map(cardHTML).join("") : '<p class="empty">Nothing here yet. You\'ve watched everything in this lane.</p>';
+    $("#lib-grid").innerHTML = list.length ? list.map(cardHTML).join("") : '<p class="empty">You\'ve watched everything in this lane. Pick another lane or rewatch a favorite.</p>';
     const favs = ALL.filter((v) => P.fav[v.id]);
     $("#fav-sec").hidden = !favs.length;
     $("#fav-grid").innerHTML = favs.map(cardHTML).join("");
@@ -113,16 +116,24 @@
     return q;
   }
 
-  /* ---------- player ---------- */
+  /* ---------- views ---------- */
   let S = null;           // current session
-  let yt = null, ytReady = false, pendingId = null, countdown = 0;
-  window.onYouTubeIframeAPIReady = () => { ytReady = true; if (pendingId) { const id = pendingId; pendingId = null; loadYT(id); } };
+  let yt = null, pendingId = null, countdown = 0;
+  window.onYouTubeIframeAPIReady = () => {};
 
   function show(view) {
-    for (const v of ["home", "player", "sum"]) $("#v-" + v).hidden = v !== view;
-    $("#onair").hidden = view !== "player";
+    for (const v of ["home", "player", "sum", "shorts"]) $("#v-" + v).hidden = v !== view;
+    document.body.classList.toggle("shorts-on", view === "shorts");
+    $("#nav-lineup").setAttribute("aria-current", view === "shorts" ? "false" : "page");
+    $("#nav-shorts").setAttribute("aria-current", view === "shorts" ? "page" : "false");
+    if (view !== "shorts" && window.Shorts) window.Shorts.close();
     window.scrollTo({ top: 0 });
   }
+  function stopSession() { if (!S) return; stopCountdown(); OrigPlayer.stop(); if (yt && yt.pauseVideo) yt.pauseVideo(); save(); S = null; }
+  function goHome() { if (S && S.elapsed > 30) return endSession(); stopSession(); show("home"); renderHome(); }
+  $("#home-btn").addEventListener("click", goHome);
+  $("#nav-lineup").addEventListener("click", goHome);
+  $("#nav-shorts").addEventListener("click", () => { stopSession(); show("shorts"); if (window.Shorts) window.Shorts.open(); });
 
   function startSession(queue, targetMin) {
     if (!queue.length) { alert("No videos match those lanes. Turn on another lane."); return; }
@@ -134,8 +145,9 @@
     const m = +b.dataset.min; startSession(buildQueue(m), m);
   }));
 
+  /* ---------- player ---------- */
   function ytFrame() { return yt && yt.getIframe ? yt.getIframe() : null; }
-  // YouTube's script can finish loading before this code is listening, so also check for it directly
+  // YouTube's script can finish loading before this code is listening, so check for it directly
   setInterval(() => { if (pendingId && window.YT && YT.Player) { const id = pendingId; pendingId = null; loadYT(id); } }, 400);
   function loadYT(id) {
     if (!window.YT || !YT.Player) { pendingId = id; return; }
@@ -149,9 +161,9 @@
   }
 
   function setNow(v) {
-    const lane = $("#n-lane"); lane.style.cssText = laneStyle(v.lane); lane.textContent = LANES[v.lane].name;
-    $("#n-title").textContent = v.t; $("#n-ch").textContent = v.ch + (v.tag ? " · " + v.tag : "");
-    const f = $("#b-fav"); f.setAttribute("aria-pressed", !!P.fav[v.id]); f.textContent = P.fav[v.id] ? "★ Saved" : "☆ Save";
+    $("#n-lane").innerHTML = ball(v.lane) + LANES[v.lane].name;
+    $("#n-title").textContent = v.t; $("#n-ch").textContent = v.ch + (v.tag ? " (" + v.tag.toLowerCase() + ")" : "");
+    const f = $("#b-fav"); f.setAttribute("aria-pressed", !!P.fav[v.id]); f.textContent = P.fav[v.id] ? "Saved" : "Save";
   }
 
   function playItem(i) {
@@ -176,9 +188,11 @@
   function renderQueue() {
     $("#q-list").innerHTML = S.queue.map((id, k) => {
       const v = byId[id];
-      return `<li style="${laneStyle(v.lane)}" class="${k === S.idx ? "now" : k < S.idx ? "done" : ""}"><span title="${esc(v.t)}">${esc(v.t)}</span><em>${mmss(v.sec)}</em></li>`;
+      return `<li class="${k === S.idx ? "now" : k < S.idx ? "done" : ""}">${ball(v.lane)}<span title="${esc(v.t)}">${esc(v.t)}</span><em>${mmss(v.sec)}</em></li>`;
     }).join("");
   }
+
+  function addTime(lane) { P.totalSec++; P.laneSec[lane] = (P.laneSec[lane] || 0) + 1; }
 
   // one tick per second while something is actually playing
   setInterval(() => {
@@ -187,7 +201,7 @@
     const playing = v.type === "original" ? (OrigPlayer.raf && !OrigPlayer.paused)
       : (yt && yt.getPlayerState && yt.getPlayerState() === 1);
     if (!playing) return;
-    S.elapsed++; S.itemSec++; P.totalSec++; P.laneSec[v.lane] = (P.laneSec[v.lane] || 0) + 1;
+    S.elapsed++; S.itemSec++; addTime(v.lane);
     $("#p-elapsed").textContent = mmss(S.elapsed);
     $("#p-fill").style.width = Math.min(100, (S.elapsed / S.target) * 100) + "%";
     if (S.elapsed % 10 === 0) { save(); renderStats(); }
@@ -214,17 +228,17 @@
     const guessed = P.guessed[v.id] !== undefined;
     const r = $("#recap");
     r.innerHTML = `
-      <div class="kicker"><span class="lanechip" style="${laneStyle(v.lane)}">${LANES[v.lane].name}</span><span class="eyebrow">Recap · ${label}</span></div>
+      <div class="kicker">${laneTag(v.lane)}<span>${label}</span></div>
       <h3>${esc(v.t)}</h3>
       <p class="idea">${esc(v.idea)}</p>
       ${v.src === "related" ? '<p class="note">Written for this app as a related idea, not quoted from the video.</p>' : ""}
-      ${v.q ? `<div class="guess"><span class="eyebrow">Quick guess${guessed ? " · already answered once" : " · +1 insight point"}</span>
+      ${v.q ? `<div class="guess"><span class="note">${guessed ? "Quick guess, already answered once" : "Quick guess, worth 1 point"}</span>
         <div class="ask">${esc(v.q.ask)}</div>
         <div class="opts">${v.q.opts.map((o, k) => `<button data-k="${k}">${esc(o)}</button>`).join("")}</div>
-        <div class="why" hidden></div></div>` : ""}
+        <p class="why" hidden></p></div>` : ""}
       <div class="next">
-        ${next ? `<span class="up" id="up">Up next: <b>${esc(next.t)}</b> · ${mins(next.sec)}</span>
-                 <button class="btn primary" id="r-next">Play next ▶</button>`
+        ${next ? `<span class="up" id="up">Up next: <b>${esc(next.t)}</b>, ${mins(next.sec)}</span>
+                 <button class="btn primary" id="r-next">Play next</button>`
                : `<span class="up">That's the whole lineup.</span><button class="btn primary" id="r-sum">See your session</button>`}
       </div>`;
     if (v.q) r.querySelector(".opts").addEventListener("click", (e) => {
@@ -249,12 +263,12 @@
     stopCountdown(); let left = secs;
     const tick = () => {
       const up = $("#up"); if (!up || !S || !S.onRecap) return stopCountdown();
-      const nb = $("#r-next"); if (nb) nb.textContent = `Play next ▶ (${left}s)`;
+      const nb = $("#r-next"); if (nb) nb.textContent = `Play next in ${left}s`;
       if (left-- <= 0) { stopCountdown(); playItem(S.idx + 1); }
     };
     tick(); countdown = setInterval(tick, 1000);
   }
-  function stopCountdown() { clearInterval(countdown); countdown = 0; const nb = $("#r-next"); if (nb) nb.textContent = "Play next ▶"; }
+  function stopCountdown() { clearInterval(countdown); countdown = 0; const nb = $("#r-next"); if (nb) nb.textContent = "Play next"; }
 
   $("#b-done").addEventListener("click", () => finishItem(true));
   $("#b-skip").addEventListener("click", () => {
@@ -279,20 +293,17 @@
     save();
     const ideas = S.ideas.map((id) => byId[id]);
     $("#sum").innerHTML = `
-      <span class="eyebrow">Session complete</span>
       <h2>${S.elapsed >= 60 ? "Nice break. Here's what you took in." : "Short one. Here's where you left off."}</h2>
-      <div class="big"><div><b>${Math.round(S.elapsed / 60)}</b><span>minutes</span></div><div><b>${ideas.length}</b><span>videos</span></div><div><b>${S.pts}</b><span>insight pts</span></div></div>
-      ${ideas.length ? `<ul>${ideas.map((v) => `<li style="${laneStyle(v.lane)}"><b>${esc(v.t)}</b>${esc(v.idea)}</li>`).join("")}</ul>` : '<p class="empty">No videos finished this time.</p>'}
-      <div class="next" style="margin-top:20px"><button class="btn primary" id="again">Another 20 min</button><button class="btn" id="tohome">Back home</button></div>`;
+      <div class="big"><div><b>${Math.round(S.elapsed / 60)}</b><span>minutes</span></div><div><b>${ideas.length}</b><span>videos</span></div><div><b>${S.pts}</b><span>points</span></div></div>
+      ${ideas.length ? `<ul>${ideas.map((v) => `<li>${ball(v.lane)}<div><b>${esc(v.t)}</b>${esc(v.idea)}</div></li>`).join("")}</ul>` : '<p class="empty">No videos finished this time.</p>'}
+      <div class="next" style="margin-top:22px"><button class="btn primary" id="again">Another 20 minutes</button><button class="btn" id="tohome">Back to the lineup</button></div>`;
     $("#again").addEventListener("click", () => startSession(buildQueue(20), 20));
     $("#tohome").addEventListener("click", () => { show("home"); renderHome(); });
     S = null;
     show("sum");
   }
 
-  $("#home-btn").addEventListener("click", () => { if (S && S.elapsed > 30) endSession(); else { if (S) { OrigPlayer.stop(); if (yt && yt.pauseVideo) yt.pauseVideo(); S = null; } show("home"); renderHome(); } });
-
   renderHome();
-  // debug hooks for testing
-  window.__rp = { buildQueue, P: () => P, ALL, startSession, finishItem, get S() { return S; } };
+  // shared with shorts.js, plus debug hooks for testing
+  window.__rp = { buildQueue, P: () => P, save, renderStats, addTime, LANES, ball, esc, ALL, startSession, finishItem, get S() { return S; } };
 })();

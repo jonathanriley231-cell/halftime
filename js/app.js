@@ -135,8 +135,10 @@
   }));
 
   function ytFrame() { return yt && yt.getIframe ? yt.getIframe() : null; }
+  // YouTube's script can finish loading before this code is listening, so also check for it directly
+  setInterval(() => { if (pendingId && window.YT && YT.Player) { const id = pendingId; pendingId = null; loadYT(id); } }, 400);
   function loadYT(id) {
-    if (!ytReady || !window.YT || !YT.Player) { pendingId = id; return; }
+    if (!window.YT || !YT.Player) { pendingId = id; return; }
     if (!yt) {
       yt = new YT.Player("yt", {
         host: "https://www.youtube-nocookie.com", videoId: id,

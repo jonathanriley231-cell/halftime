@@ -3,59 +3,69 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>The Risk Pool</title>
-<meta name="description" content="A learning-only video channel for breaks: actuarial work, health insurance, money, AI and sports numbers.">
-<meta name="theme-color" content="#0a1511">
+<title>Halftime</title>
+<meta name="description" content="Jonathan's learning-only video feed for breaks: actuarial work, health insurance, money, AI and sports numbers.">
+<meta name="theme-color" content="#f5f6f8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d1015" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='13' fill='none' stroke='%230f1419' stroke-width='4'/%3E%3Cpath d='M16 3a13 13 0 0 0 0 26z' fill='%230f1419'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&display=swap">
-<link rel="stylesheet" href="css/site.css?v=4">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400..800&display=swap">
+<link rel="stylesheet" href="css/site.css?v=5">
 </head>
 <body>
 <header class="bar">
   <div class="wrap">
-    <button class="mark" id="home-btn" aria-label="The Risk Pool home"><i class="ball" data-n="8" aria-hidden="true"></i><span>The Risk Pool</span></button>
-    <nav class="nav" aria-label="Channels">
-      <button id="nav-lineup" aria-current="page">Lineup</button>
+    <button class="mark" id="home-btn" aria-label="Halftime home"><i class="logo" aria-hidden="true"></i><span>Halftime</span></button>
+    <nav class="nav" aria-label="Sections">
+      <button id="nav-lineup" aria-current="page">Home</button>
       <button id="nav-shorts">Shorts</button>
     </nav>
-    <div class="totals" aria-label="Your totals">
-      <span title="Exposure is the insurance word for how much risk was carried over time. Here it's hours of learning watched."><b id="s-exp">0.0</b>hours</span>
-      <span><b id="s-vid">0</b>videos</span>
-      <span title="One point for each quick guess you get right."><b id="s-pts">0</b>points</span>
-    </div>
+    <span class="avatar sm" aria-hidden="true">JR</span>
   </div>
 </header>
 
 <main class="wrap">
   <!-- HOME -->
   <div id="v-home">
-    <div class="table">
-      <div class="start">
-        <h1>How long is this break?</h1>
-        <p class="lede">Pick a length. Your approved channels play back to back, with a quick recap card between videos. Nothing else gets in.</p>
-        <div class="lens">
-          <button class="len" data-min="20"><b>20</b><span>minutes</span></button>
-          <button class="len" data-min="45"><b>45</b><span>minutes</span></button>
-          <button class="len" data-min="60"><b>60</b><span>minutes</span></button>
+    <section class="hello">
+      <div class="who">
+        <span class="avatar" aria-hidden="true">JR</span>
+        <div>
+          <h1>Jonathan's feed</h1>
+          <p class="sub">Only channels you picked. Nothing else gets in.</p>
         </div>
       </div>
-      <div class="rackside">
-        <div class="rack" id="rack" role="group" aria-label="Lanes in this session"></div>
-        <p class="hint">Tap a ball to take that lane off the table. The 8 puts them all back.</p>
-        <div class="ledger" id="ledger"></div>
-        <p class="formula">Each bar fills the way actuaries weigh their own data: Z = √(hours ÷ 10), full trust at 10 hours. The classic standard for claim counts is √(n ÷ 1,082).</p>
+      <dl class="stats" aria-label="Your totals">
+        <div><dd id="s-exp">0.0</dd><dt>hours</dt></div>
+        <div><dd id="s-vid">0</dd><dt>videos</dt></div>
+        <div title="One point for each quick guess you get right."><dd id="s-pts">0</dd><dt>points</dt></div>
+      </dl>
+    </section>
+
+    <section class="topics-sec">
+      <div class="head"><h2>Your topics</h2><p class="note">Tap one to leave it out of your next break.</p></div>
+      <div class="topics" id="topics" role="group" aria-label="Topics in your next break"></div>
+      <p class="formula">Each ring fills the way actuaries weigh their own data: Z = √(hours ÷ 10), so it's full at 10 hours.</p>
+    </section>
+
+    <section class="breaks">
+      <div class="head"><h2>Start a break</h2><p class="note">Videos play back to back, with a quick recap card in between.</p></div>
+      <div class="lens">
+        <button class="len" data-min="20"><span class="top"><b>20</b><span class="u">min</span><i class="go" aria-hidden="true"></i></span><span class="peek"></span></button>
+        <button class="len" data-min="45"><span class="top"><b>45</b><span class="u">min</span><i class="go" aria-hidden="true"></i></span><span class="peek"></span></button>
+        <button class="len" data-min="60"><span class="top"><b>60</b><span class="u">min</span><i class="go" aria-hidden="true"></i></span><span class="peek"></span></button>
       </div>
-    </div>
+    </section>
 
     <section id="fav-sec" hidden>
-      <div class="libhead"><h2>Saved</h2></div>
+      <div class="head"><h2>Saved</h2></div>
       <div class="grid" id="fav-grid"></div>
     </section>
 
     <section>
-      <div class="libhead">
-        <h2>The library</h2>
+      <div class="head lib">
+        <h2>Library</h2>
         <div class="filters" id="lib-filters"></div>
       </div>
       <div class="grid" id="lib-grid"></div>
@@ -64,7 +74,7 @@
 
   <!-- PLAYER -->
   <div id="v-player" hidden>
-    <div class="prog"><span id="p-elapsed">0:00</span><div class="track" aria-hidden="true"><div class="fill" id="p-fill"></div></div><span id="p-target">45 min</span></div>
+    <div class="prog"><span id="p-elapsed">0:00</span><div class="track" aria-hidden="true"><div class="fill" id="p-fill"></div><span class="half">Halftime</span></div><span id="p-target">45 min</span></div>
     <div class="pl">
       <div class="stage">
         <div class="screen" id="screen">
@@ -87,11 +97,11 @@
             <button class="btn fav" id="b-fav" aria-pressed="false">Save</button>
             <button class="btn" id="b-done" title="Mark it watched and see the recap">Done, show recap</button>
             <button class="btn quiet" id="b-skip">Skip</button>
-            <button class="btn quiet" id="b-end">End session</button>
+            <button class="btn quiet" id="b-end">End break</button>
           </div>
         </div>
       </div>
-      <aside class="queue"><h3>Tonight's lineup</h3><ol id="q-list"></ol></aside>
+      <aside class="queue"><h3>In this break</h3><ol id="q-list"></ol></aside>
     </div>
   </div>
 
@@ -109,9 +119,9 @@
   <p class="foot">Videos belong to their creators and play through YouTube's privacy-enhanced player. Recap cards marked "related idea" are written for this app, not quoted from the video. Progress is saved in this browser only.</p>
 </main>
 
-<script src="js/originals.js?v=4"></script>
-<script src="js/app.js?v=4"></script>
-<script src="js/shorts.js?v=4"></script>
+<script src="js/originals.js?v=5"></script>
+<script src="js/app.js?v=5"></script>
+<script src="js/shorts.js?v=5"></script>
 <script src="https://www.youtube.com/iframe_api"></script>
 </body>
 </html>

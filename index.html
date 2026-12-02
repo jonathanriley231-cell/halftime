@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400..800&display=swap">
-<link rel="stylesheet" href="css/site.css?v=6">
+<link rel="stylesheet" href="css/site.css?v=7">
 </head>
 <body>
 <header class="bar">
@@ -44,18 +44,23 @@
     </section>
 
     <section class="topics-sec">
-      <div class="head"><h2>Your topics</h2><p class="note">Tap one to leave it out of your next break.</p></div>
+      <div class="head"><h2>Your topics</h2><p class="note">Tap one to leave it out of your feed.</p></div>
       <div class="topics" id="topics" role="group" aria-label="Topics in your next break"></div>
       <p class="formula">Each ring fills the way actuaries weigh their own data: Z = √(hours ÷ 10), so it's full at 10 hours.</p>
     </section>
 
-    <section class="breaks">
-      <div class="head"><h2>Start a break</h2><p class="note">Videos play back to back, with a quick recap card in between.</p></div>
-      <div class="lens">
-        <button class="len" data-min="20"><span class="top"><b>20</b><span class="u">min</span><i class="go" aria-hidden="true"></i></span><span class="peek"></span></button>
-        <button class="len" data-min="45"><span class="top"><b>45</b><span class="u">min</span><i class="go" aria-hidden="true"></i></span><span class="peek"></span></button>
-        <button class="len" data-min="60"><span class="top"><b>60</b><span class="u">min</span><i class="go" aria-hidden="true"></i></span><span class="peek"></span></button>
+    <section id="cont-sec" hidden>
+      <div class="head"><h2>Keep watching</h2></div>
+      <div class="row" id="cont-row"></div>
+    </section>
+
+    <section class="foryou">
+      <div class="head fy">
+        <h2>For you</h2>
+        <div class="timerwrap"><span class="note">Break timer</span><div class="filters" id="timer" role="group" aria-label="Break timer"></div></div>
       </div>
+      <div class="grid" id="fy-grid"></div>
+      <div class="more"><button class="btn" id="fy-more">Show more</button></div>
     </section>
 
     <section id="fav-sec" hidden>
@@ -94,6 +99,8 @@
             <div class="ch" id="n-ch"></div>
           </div>
           <div class="ctl">
+            <button class="btn fav" id="b-like" aria-pressed="false">👍 Like</button>
+            <button class="btn" id="b-nope" title="Skip it and show less like this">👎 Not for me</button>
             <button class="btn fav" id="b-fav" aria-pressed="false">Save</button>
             <button class="btn" id="b-done" title="Mark it watched and see the recap">Done, show recap</button>
             <button class="btn quiet" id="b-skip">Skip</button>
@@ -101,7 +108,7 @@
           </div>
         </div>
       </div>
-      <aside class="queue"><h3>In this break</h3><ol id="q-list"></ol></aside>
+      <aside class="queue"><h3>Up next</h3><ol id="q-list"></ol></aside>
     </div>
   </div>
 
@@ -116,12 +123,20 @@
     <div class="arrows"><button id="sh-up" aria-label="Previous short">↑</button><button id="sh-down" aria-label="Next short">↓</button></div>
   </div>
 
+  <details class="move" id="move">
+    <summary>Use Halftime on another device</summary>
+    <p class="note">Your history lives in this browser. Tap Copy here, then paste the code into this same box on your other phone or laptop.</p>
+    <div class="next"><button class="btn" id="mv-copy">Copy my history</button></div>
+    <textarea id="mv-text" rows="3" placeholder="Paste a history code from your other device" aria-label="History code"></textarea>
+    <div class="next"><button class="btn primary" id="mv-merge">Add it to this device</button><span class="note" id="mv-msg" role="status"></span></div>
+  </details>
+
   <p class="foot">Videos belong to their creators and play through YouTube's privacy-enhanced player. Recap cards marked "related idea" are written for this app, not quoted from the video. Progress is saved in this browser only.</p>
 </main>
 
-<script src="js/originals.js?v=6"></script>
-<script src="js/app.js?v=6"></script>
-<script src="js/shorts.js?v=6"></script>
+<script src="js/originals.js?v=7"></script>
+<script src="js/app.js?v=7"></script>
+<script src="js/shorts.js?v=7"></script>
 <script src="https://www.youtube.com/iframe_api"></script>
 </body>
 </html>

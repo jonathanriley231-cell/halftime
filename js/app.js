@@ -1,4 +1,4 @@
-/* Halftime: home, library, session builder, player, recap cards, progress. */
+/* Halftime: For you feed, likes, Up next, break timer, recap cards, progress. */
 (async function () {
   // each lane is a topic with its own color
   const LANES = {
@@ -6,7 +6,8 @@
     health: { name: "Health insurance", c: "var(--t2)" },
     money:  { name: "Money & Exam FM",  c: "var(--t3)" },
     ai:     { name: "AI & data",        c: "var(--t4)" },
-    sports: { name: "Sports & numbers", c: "var(--t5)" }
+    sports: { name: "Sports & numbers", c: "var(--t5)" },
+    tech:   { name: "Tech",             c: "var(--t6)" }
   };
   const LANE_KEYS = Object.keys(LANES);
   const $ = (s) => document.querySelector(s);
@@ -17,18 +18,25 @@
   const thumbUrl = (v) => `https://i.ytimg.com/vi/${v.id}/mqdefault.jpg`;
 
   /* ---------- data ---------- */
-  let VIDEOS = [];
-  try { VIDEOS = await (await fetch("data/videos.json?v=6", { cache: "no-cache" })).json(); }
-  catch (e) { $("#lib-grid").innerHTML = '<p class="empty">The video list didn\'t load. Open this page through its web address, not as a file on your computer.</p>'; }
+  let VIDEOS = [], SHORTS = [];
+  try { VIDEOS = await (await fetch("data/videos.json?v=7", { cache: "no-cache" })).json(); }
+  catch (e) { $("#fy-grid").innerHTML = '<p class="empty">The video list didn\'t load. Open this page through its web address, not as a file on your computer.</p>'; }
+  try { SHORTS = await (await fetch("data/shorts.json?v=7", { cache: "no-cache" })).json(); } catch (e) { SHORTS = []; }
   const ALL = [...VIDEOS, ...(window.ORIGINALS || [])];
   const byId = Object.fromEntries(ALL.map((v) => [v.id, v]));
+  const META = Object.fromEntries([...ALL, ...SHORTS].map((v) => [v.id, v])); // everything, shorts included, for taste
 
   /* ---------- progress (this browser only) ---------- */
   const KEY = "riskpool.v1";
-  const fresh = () => ({ watched: {}, fav: {}, laneSec: {}, totalSec: 0, points: 0, guessed: {}, lanesOn: LANE_KEYS.slice(), shortsSeen: {}, shortsFav: {} });
+  // seen: anything you started {at, pos, done, skip}; likes: id -> 1 (like) or -1 (not for me)
+  const fresh = () => ({ watched: {}, seen: {}, likes: {}, fav: {}, laneSec: {}, totalSec: 0, points: 0, guessed: {}, lanesOn: LANE_KEYS.slice(), lanesKnown: ["act", "health", "money", "ai", "sports"], shortsSeen: {}, shortsFav: {}, timer: 45 });
   let P = fresh();
   try { P = Object.assign(fresh(), JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) { /* private window etc. */ }
+  // older saves: finished videos count as seen, and new topics start switched on
+  for (const [id, w] of Object.entries(P.watched)) if (!P.seen[id]) P.seen[id] = { at: w.at, done: true };
+  for (const k of LANE_KEYS) if (!P.lanesKnown.includes(k)) { P.lanesKnown.push(k); if (!P.lanesOn.includes(k)) P.lanesOn.push(k); }
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(P)); } catch (e) {} };
+  save();
 
   const mmss = (s) => { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60;
     return h ? `${h}:${String(m).padStart(2, "0")}:${String(x).padStart(2, "0")}` : `${m}:${String(x).padStart(2, "0")}`; };
@@ -41,6 +49,63 @@
     return Math.floor(n / 365) + " years ago"; };
   const newest = (a, b) => (b.date || "").localeCompare(a.date || "");
 
+  /* ---------- taste: what you like, learned from likes and what you finish or skip ---------- */
+  const STOP = new Set("the and for are was this that with how why what you your his her its our who will can just about from into not but has have had out new get got one all more most than then them they their there when which would could should does did doing being been very much many some any each every here only also like make made really actually video videos wtf".split(" "));
+  const WORDS = {};
+  const words = (v) => WORDS[v.id] || (WORDS[v.id] = [...new Set(`${v.t} ${v.idea || ""} ${v.tag || ""}`.toLowerCase().replace(/[^a-z0-9 ]+/g, " ").split(/\s+/).filter((w) => w.length > 2 && !STOP.has(w)))]);
+  // how much two videos are about the same thing (shared words, 0 to 1)
+  function sim(a, b) {
+    if (!a || !b) return 0;
+    const A = words(a), B = new Set(words(b)); if (!A.length || !B.size) return 0;
+    let n = 0; for (const w of A) if (B.has(w)) n++;
+    return n / Math.sqrt(A.length * B.size);
+  }
+  function taste() {
+    const lane = {}, ch = {}, liked = [];
+    const add = (m, k, x) => { m[k] = (m[k] || 0) + x; };
+    for (const [id, s] of Object.entries(P.seen)) {
+      const v = META[id]; if (!v) continue;
+      const w = s.done ? 0.5 : s.skip ? -0.35 : 0.15; // finished = small like, skipped fast = small dislike
+      add(lane, v.lane, w); add(ch, v.ch, w); if (s.done) liked.push([v, 0.5]);
+    }
+    for (const [id, l] of Object.entries(P.likes)) {
+      const v = META[id]; if (!v) continue;
+      add(lane, v.lane, l > 0 ? 0.9 : -1.2); add(ch, v.ch, l > 0 ? 1.5 : -2);
+      if (l > 0) liked.push([v, 1.5]);
+    }
+    return { lane, ch, liked: liked.slice(-40) };
+  }
+  // higher = more likely to show up; the random part keeps it from feeling like a playlist
+  function score(v, T, after) {
+    const t = Math.tanh, f = v.date ? daysOld(v.date) : 400;
+    let s = 1 + 0.9 * t((T.lane[v.lane] || 0) / 4) + 1.1 * t((T.ch[v.ch] || 0) / 3);
+    let k = 0; for (const [u, w] of T.liked) if (u.id !== v.id) k += w * sim(v, u);
+    s += 0.9 * t(k / 2);
+    s += f <= 7 ? 0.45 : f <= 30 ? 0.2 : f <= 120 ? 0.05 : 0;
+    if (v.lane === "ai" && f <= 60) s += f <= 14 ? 0.35 : 0.15; // AI changes fast
+    if (after) s += 0.8 * sim(v, after) + (after.lane === v.lane ? 0.15 : 0);
+    return s + Math.random() * 0.9;
+  }
+  const blocked = (id) => P.likes[id] === -1;
+  // pick n videos you haven't started, best first, with no channel more than twice and no topic over 40%
+  function recommend(n, opts = {}) {
+    const T = taste(), skip = new Set(opts.exclude || []), after = opts.after ? META[opts.after] : null;
+    let pool = ALL.filter((v) => P.lanesOn.includes(v.lane) && !P.seen[v.id] && !blocked(v.id) && !skip.has(v.id));
+    if (!pool.length) // everything's been seen: bring back what you liked or finished, oldest first
+      pool = ALL.filter((v) => P.lanesOn.includes(v.lane) && !blocked(v.id) && !skip.has(v.id) && P.seen[v.id] && (P.likes[v.id] === 1 || P.seen[v.id].done) && Date.now() - P.seen[v.id].at > 7 * 86400000);
+    const ranked = pool.map((v) => [v, score(v, T, after)]).sort((a, b) => b[1] - a[1]).map((x) => x[0]);
+    const out = [], perCh = {}, perLane = {}, laneCap = Math.max(2, Math.ceil(n * 0.4));
+    for (const v of ranked) {
+      if (out.length >= n) break;
+      if ((perCh[v.ch] || 0) >= 2 || (perLane[v.lane] || 0) >= laneCap) continue;
+      perCh[v.ch] = (perCh[v.ch] || 0) + 1; perLane[v.lane] = (perLane[v.lane] || 0) + 1; out.push(v);
+    }
+    for (const v of ranked) { if (out.length >= n) break; if (!out.includes(v)) out.push(v); }
+    return out;
+  }
+  // a started video you can pick back up
+  const resumable = (v) => { const s = P.seen[v.id]; return s && !s.done && !s.skip && !blocked(v.id) && v.type !== "original" && (s.pos || 0) >= 60 && s.pos < v.sec - 45; };
+
   /* ---------- home ---------- */
   function renderStats() {
     $("#s-exp").textContent = (P.totalSec / 3600).toFixed(1);
@@ -52,7 +117,7 @@
     $("#topics").innerHTML = LANE_KEYS.map((k) => {
       const hrs = (P.laneSec[k] || 0) / 3600, z = Math.min(1, Math.sqrt(hrs / 10)), on = P.lanesOn.includes(k);
       const pic = VIDEOS.find((v) => v.lane === k);
-      return `<button class="topic" data-lane="${k}" aria-pressed="${on}" style="--lc:${LANES[k].c};--p:${z.toFixed(3)}" title="${on ? "In your next break. Tap to leave it out." : "Left out. Tap to put it back."}">
+      return `<button class="topic" data-lane="${k}" aria-pressed="${on}" style="--lc:${LANES[k].c};--p:${z.toFixed(3)}" title="${on ? "In your feed. Tap to leave it out." : "Left out. Tap to put it back."}">
         <span class="ring"><span class="pic"${pic ? ` style="background-image:url('${thumbUrl(pic)}')"` : ""}></span></span>
         <span class="nm">${LANES[k].name}</span><span class="hrs">${on ? hrs.toFixed(1) + " h, Z " + z.toFixed(2) : "Off"}</span></button>`;
     }).join("");
@@ -61,36 +126,52 @@
     const on = P.lanesOn.includes(k);
     if (on && P.lanesOn.length === 1) return; // keep at least one topic
     P.lanesOn = on ? P.lanesOn.filter((x) => x !== k) : [...P.lanesOn, k];
-    save(); renderTopics(); renderBreaks();
+    save(); renderTopics(); renderFeed();
   }
   $("#topics").addEventListener("click", (e) => {
     const b = e.target.closest("[data-lane]"); if (b) toggleLane(b.dataset.lane);
   });
 
-  // each break card previews the exact lineup you'll get if you tap it
-  const PREVIEW = {};
-  function renderBreaks() {
-    document.querySelectorAll(".len").forEach((b) => {
-      const m = +b.dataset.min, q = buildQueue(m); PREVIEW[m] = q;
-      const vids = q.map((id) => byId[id]), first = vids.find((v) => v.type !== "original");
-      b.querySelector(".peek").innerHTML = q.length
-        ? `<span class="stack">${vids.filter((v) => v.type !== "original").slice(0, 3).map((v) => `<i style="background-image:url('${thumbUrl(v)}')"></i>`).join("")}</span>
-           <span class="txt"><b>${q.length} videos</b>${first ? `, starting with ${esc(first.ch)}` : ""}</span>`
-        : `<span class="txt">Nothing left in these topics</span>`;
-      b.setAttribute("aria-label", `Start a ${m} minute break, ${q.length} videos`);
-    });
-  }
-
-  function cardHTML(v) {
-    const seen = P.watched[v.id];
-    const flags = `<span class="dur">${mmss(v.sec)}</span>${seen ? '<span class="seen">Watched</span>' : v.date && daysOld(v.date) <= 7 ? '<span class="seen new">New</span>' : ""}`;
+  function cardHTML(v, extra = "") {
+    const seen = P.watched[v.id], s = P.seen[v.id];
+    const bar = s && s.pos && !s.done ? `<span class="pbar"><i style="width:${Math.min(100, (s.pos / v.sec) * 100).toFixed(1)}%"></i></span>` : "";
+    const flags = `<span class="dur">${mmss(v.sec)}</span>${seen ? '<span class="seen">Watched</span>' : v.date && daysOld(v.date) <= 7 ? '<span class="seen new">New</span>' : ""}${bar}`;
     const thumb = v.type === "original"
       ? `<div class="thumb"><em>Halftime original</em>${flags}</div>`
       : `<div class="thumb" style="background-image:url('${thumbUrl(v)}')">${flags}</div>`;
-    return `<button class="card ${v.type === "original" ? "orig" : ""} ${seen ? "watched" : ""}" data-id="${esc(v.id)}" style="--lc:${LANES[v.lane].c}">
+    return `<button class="card ${v.type === "original" ? "orig" : ""} ${seen ? "watched" : ""} ${extra}" data-id="${esc(v.id)}" style="--lc:${LANES[v.lane].c}">
       ${thumb}<div class="meta"><span class="ttl">${esc(v.t)}</span>
-      <span class="ch">${ball(v.lane)}${esc(v.ch)}${v.date ? `<span class="age">${ago(v.date)}</span>` : ""}${v.tag ? `<span class="tag">${esc(v.tag)}</span>` : ""}</span></div></button>`;
+      <span class="ch">${ball(v.lane)}${esc(v.ch)}${v.date ? `<span class="age">${ago(v.date)}</span>` : ""}${v.tag ? `<span class="tag">${esc(v.tag)}</span>` : ""}${P.likes[v.id] === 1 ? '<span class="tag">Liked</span>' : ""}</span></div></button>`;
   }
+
+  // For you: a fresh, ranked grid every time you come home
+  let feedList = [], feedShown = 12;
+  function renderFeed(reshuffle = true) {
+    if (reshuffle) { feedList = recommend(60); feedShown = 12; }
+    $("#fy-grid").innerHTML = feedList.length
+      ? feedList.slice(0, feedShown).map((v) => `<div class="cardw">${cardHTML(v)}<button class="nfm" data-nfm="${esc(v.id)}" aria-label="Not for me: ${esc(v.t)}" title="Not for me">✕</button></div>`).join("")
+      : '<p class="empty">You\'ve started everything in these topics. New videos arrive every Saturday, or turn another topic back on.</p>';
+    $("#fy-more").hidden = feedShown >= feedList.length;
+    const cont = Object.entries(P.seen).filter(([id]) => byId[id] && resumable(byId[id])).sort((a, b) => b[1].at - a[1].at).slice(0, 8).map(([id]) => byId[id]);
+    $("#cont-sec").hidden = !cont.length;
+    $("#cont-row").innerHTML = cont.map((v) => cardHTML(v)).join("");
+    renderTimer();
+  }
+  $("#fy-more").addEventListener("click", () => { feedShown += 12; renderFeed(false); });
+  $("#fy-grid").addEventListener("click", (e) => {
+    const x = e.target.closest("[data-nfm]");
+    if (x) { dislike(x.dataset.nfm); feedList = feedList.filter((v) => v.id !== x.dataset.nfm); renderFeed(false); return; }
+    const c = e.target.closest(".card"); if (c) startWatch(c.dataset.id);
+  });
+  $("#cont-row").addEventListener("click", (e) => { const c = e.target.closest(".card"); if (c) startWatch(c.dataset.id); });
+
+  // break timer: off, or a length that marks halftime and checks in when time's up
+  function renderTimer() {
+    $("#timer").innerHTML = [[0, "Off"], [20, "20 min"], [45, "45 min"], [60, "60 min"]]
+      .map(([m, n]) => `<button data-t="${m}" aria-pressed="${P.timer === m}">${n}</button>`).join("");
+  }
+  $("#timer").addEventListener("click", (e) => { const b = e.target.closest("[data-t]"); if (!b) return; P.timer = +b.dataset.t; save(); renderTimer(); });
+
   let libFilter = "all";
   function renderFilters() {
     const opts = [["all", "All"], ...LANE_KEYS.map((k) => [k, LANES[k].name]), ["new", "Not watched yet"]];
@@ -98,56 +179,27 @@
   }
   $("#lib-filters").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; libFilter = b.dataset.f; renderFilters(); renderLibrary(); });
   function renderLibrary() {
-    const list = ALL.filter((v) => libFilter === "all" || (libFilter === "new" ? !P.watched[v.id] : v.lane === libFilter)).sort(newest);
-    $("#lib-grid").innerHTML = list.length ? list.map(cardHTML).join("") : '<p class="empty">You\'ve watched everything in this topic. Pick another one or rewatch something you saved.</p>';
+    const list = ALL.filter((v) => libFilter === "all" || (libFilter === "new" ? !P.seen[v.id] : v.lane === libFilter)).sort(newest);
+    $("#lib-grid").innerHTML = list.length ? list.map((v) => cardHTML(v)).join("") : '<p class="empty">You\'ve watched everything in this topic. Pick another one or rewatch something you saved.</p>';
     const favs = ALL.filter((v) => P.fav[v.id]);
     $("#fav-sec").hidden = !favs.length;
-    $("#fav-grid").innerHTML = favs.map(cardHTML).join("");
+    $("#fav-grid").innerHTML = favs.map((v) => cardHTML(v)).join("");
   }
   for (const g of ["#lib-grid", "#fav-grid"]) $(g).addEventListener("click", (e) => {
-    const c = e.target.closest(".card"); if (c) startSession([c.dataset.id], byId[c.dataset.id].sec / 60);
+    const c = e.target.closest(".card"); if (c) startWatch(c.dataset.id);
   });
-  function renderHome() { renderStats(); renderTopics(); renderBreaks(); renderFilters(); renderLibrary(); }
+  function renderHome() { renderStats(); renderTopics(); renderFeed(); renderFilters(); renderLibrary(); }
 
-  /* ---------- session builder ---------- */
-  function buildQueue(minutes) {
-    // least-watched lane first (with a little shuffle so ties don't always go the same way)
-    const jitter = Object.fromEntries(P.lanesOn.map((k) => [k, Math.random() * 900]));
-    const lanes = P.lanesOn.slice().sort((a, b) => (P.laneSec[a] || 0) + jitter[a] - (P.laneSec[b] || 0) - jitter[b]);
-    // AI changes fast: unwatched AI videos from the last 60 days come first, newest first
-    const recentAI = (v) => (v.lane === "ai" && v.date && daysOld(v.date) <= 60 ? v.date : "");
-    const fresh = VIDEOS.filter((v) => lanes.includes(v.lane) && !P.watched[v.id]).sort(() => Math.random() - 0.5)
-      .sort((a, b) => recentAI(b).localeCompare(recentAI(a)));
-    const rewatch = VIDEOS.filter((v) => lanes.includes(v.lane) && P.watched[v.id]).sort((a, b) => P.watched[a.id].at - P.watched[b.id].at);
-    const pool = [...fresh, ...rewatch];
-    // AI gets two turns in each round of topics, spaced apart
-    const rot = lanes.slice(), ai = rot.indexOf("ai");
-    if (ai >= 0 && rot.length > 2) rot.splice((ai + Math.floor(rot.length / 2)) % rot.length + 1, 0, "ai");
-    // every break opens with the newest AI video you haven't seen
-    const q = []; let remaining = minutes * 60, li = Math.max(0, rot.indexOf("ai")), videosSinceOrig = 0, longs = 0;
-    const LONG = 1300; // about 22 min: at most one of these per session, so it keeps moving
-    const fits = (v, slack) => v.sec <= remaining + slack && !(v.sec > LONG && longs >= 1);
-    while (remaining > 150 && pool.length) {
-      let pick = null;
-      for (let k = 0; k < rot.length && !pick; k++) {
-        const L = rot[(li + k) % rot.length];
-        pick = pool.find((v) => v.lane === L && fits(v, 240));
-        if (pick) li = (li + k + 1) % rot.length;
-      }
-      if (!pick) pick = pool.find((v) => fits(v, 240));
-      if (!pick) break;
-      q.push(pick.id); pool.splice(pool.indexOf(pick), 1);
-      remaining -= pick.sec; if (pick.sec > LONG) longs++; videosSinceOrig++;
-      if (videosSinceOrig >= 2) {
-        const o = (window.ORIGINALS || []).find((o) => lanes.includes(o.lane) && !P.watched[o.id] && !q.includes(o.id));
-        if (o && remaining > o.sec) { q.push(o.id); remaining -= o.sec; videosSinceOrig = 0; }
-      }
-    }
-    return q;
+  /* ---------- likes ---------- */
+  function like(id) { if (P.likes[id] === 1) delete P.likes[id]; else P.likes[id] = 1; save(); }
+  function dislike(id) {
+    if (P.likes[id] === -1) { delete P.likes[id]; save(); return; }
+    P.likes[id] = -1; if (!P.seen[id]) P.seen[id] = { at: Date.now(), pos: 0, skip: true }; save();
   }
+
   /* ---------- views ---------- */
-  let S = null;           // current session
-  let yt = null, pendingId = null, countdown = 0;
+  let S = null;           // what you're watching now
+  let yt = null, pending = null, countdown = 0;
   window.onYouTubeIframeAPIReady = () => {};
 
   function show(view) {
@@ -164,45 +216,58 @@
   $("#nav-lineup").addEventListener("click", goHome);
   $("#nav-shorts").addEventListener("click", () => { stopSession(); show("shorts"); if (window.Shorts) window.Shorts.open(); });
 
-  function startSession(queue, targetMin) {
-    if (!queue.length) { alert("No videos match those topics. Turn another topic back on."); return; }
-    S = { queue, idx: 0, target: Math.max(1, targetMin) * 60, elapsed: 0, itemSec: 0, ideas: [], pts: 0, onRecap: false };
-    $("#p-target").textContent = Math.round(targetMin) + " min";
-    show("player"); playItem(0);
+  // start watching one video; after it, Up next keeps going with picks for you
+  function startWatch(id) {
+    if (!byId[id]) return;
+    S = { cur: null, history: [], next: [], target: (P.timer || 0) * 60, elapsed: 0, itemSec: 0, ideas: [], pts: 0, onRecap: false, sinceOrig: 0, timesUp: false };
+    $(".prog").hidden = !S.target;
+    $("#p-target").textContent = P.timer + " min";
+    $("#p-fill").style.width = "0%"; $("#p-elapsed").textContent = "0:00";
+    show("player"); playItem(id);
   }
-  document.querySelectorAll(".len").forEach((b) => b.addEventListener("click", () => {
-    const m = +b.dataset.min, q = PREVIEW[m] && PREVIEW[m].length ? PREVIEW[m] : buildQueue(m);
-    startSession(q, m);
-  }));
 
   /* ---------- player ---------- */
   function ytFrame() { return yt && yt.getIframe ? yt.getIframe() : null; }
   // YouTube's script can finish loading before this code is listening, so check for it directly
-  setInterval(() => { if (pendingId && window.YT && YT.Player) { const id = pendingId; pendingId = null; loadYT(id); } }, 400);
-  function loadYT(id) {
-    if (!window.YT || !YT.Player) { pendingId = id; return; }
+  setInterval(() => { if (pending && window.YT && YT.Player) { const p = pending; pending = null; loadYT(p.id, p.start); } }, 400);
+  function loadYT(id, start = 0) {
+    if (!window.YT || !YT.Player) { pending = { id, start }; return; }
     if (!yt) {
       yt = new YT.Player("yt", {
         host: "https://www.youtube-nocookie.com", videoId: id,
-        playerVars: { autoplay: 1, rel: 0, playsinline: 1, modestbranding: 1, iv_load_policy: 3, origin: location.origin },
+        playerVars: { autoplay: 1, rel: 0, playsinline: 1, modestbranding: 1, iv_load_policy: 3, origin: location.origin, start: Math.floor(start) },
         events: { onStateChange: (e) => { if (e.data === 0 && S && !S.onRecap) finishItem(true); } }
       });
-    } else { yt.loadVideoById(id); }
+    } else { yt.loadVideoById({ videoId: id, startSeconds: Math.floor(start) }); }
   }
 
   function setNow(v) {
     $("#n-lane").innerHTML = ball(v.lane) + LANES[v.lane].name; $("#n-lane").style.setProperty("--lc", LANES[v.lane].c);
     $("#n-title").textContent = v.t; $("#n-ch").textContent = v.ch + (v.date ? ", " + ago(v.date) : "") + (v.tag ? " (" + v.tag.toLowerCase() + ")" : "");
     const f = $("#b-fav"); f.setAttribute("aria-pressed", !!P.fav[v.id]); f.textContent = P.fav[v.id] ? "Saved" : "Save";
+    const l = $("#b-like"); l.setAttribute("aria-pressed", P.likes[v.id] === 1); l.textContent = P.likes[v.id] === 1 ? "👍 Liked" : "👍 Like";
   }
 
-  function playItem(i) {
+  // what plays after this one: the best match for you, leaning toward what you just watched
+  function computeNext() {
+    const exclude = [...S.history, S.cur];
+    S.next = recommend(5, { after: S.cur, exclude });
+    if (S.sinceOrig >= 3) {
+      const o = (window.ORIGINALS || []).find((o) => P.lanesOn.includes(o.lane) && !P.seen[o.id] && !exclude.includes(o.id));
+      if (o) S.next = [o, ...S.next.filter((v) => v.id !== o.id)].slice(0, 5);
+    }
+  }
+
+  function playItem(id) {
     stopCountdown();
-    S.idx = i; S.itemSec = 0; S.onRecap = false;
-    const v = byId[S.queue[i]];
+    if (S.cur && S.cur !== id) S.history.push(S.cur);
+    const v = byId[id];
+    S.cur = id; S.itemSec = 0; S.onRecap = false;
+    S.sinceOrig = v.type === "original" ? 0 : S.sinceOrig + 1;
+    computeNext();
     $("#recap").hidden = true; $("#screen").classList.remove("carding");
     $("#b-done").disabled = false; $("#b-skip").disabled = false;
-    setNow(v); renderQueue();
+    setNow(v); renderNext();
     if (v.type === "original") {
       if (yt && yt.pauseVideo) yt.pauseVideo();
       const fr = ytFrame(); if (fr) fr.hidden = true;
@@ -211,29 +276,46 @@
     } else {
       OrigPlayer.stop(); $("#orig").hidden = true;
       const fr = ytFrame(); if (fr) fr.hidden = false;
-      loadYT(v.id);
+      const s = P.seen[id];
+      loadYT(id, resumable(v) ? Math.max(0, s.pos - 5) : 0); // pick up where you left off
     }
+    window.scrollTo({ top: 0 });
   }
+  function playNext() { const n = S && S.next[0]; if (n) playItem(n.id); else endSession(); }
 
-  function renderQueue() {
-    $("#q-list").innerHTML = S.queue.map((id, k) => {
-      const v = byId[id];
+  function renderNext() {
+    $("#q-list").innerHTML = S.next.map((v) => {
       const th = v.type === "original" ? `<i class="qthumb o" style="--lc:${LANES[v.lane].c}">` : `<i class="qthumb" style="background-image:url('${thumbUrl(v)}')">`;
-      return `<li class="${k === S.idx ? "now" : k < S.idx ? "done" : ""}">${th}<em>${mmss(v.sec)}</em></i>
-        <span class="t"><span title="${esc(v.t)}">${esc(v.t)}</span><small>${ball(v.lane)}${esc(v.ch)}</small></span></li>`;
-    }).join("");
+      return `<li><button data-id="${esc(v.id)}">${th}<em>${mmss(v.sec)}</em></i>
+        <span class="t"><span title="${esc(v.t)}">${esc(v.t)}</span><small>${ball(v.lane)}${esc(v.ch)}</small></span></button></li>`;
+    }).join("") || '<li class="note">Nothing left in your topics.</li>';
   }
+  $("#q-list").addEventListener("click", (e) => { const b = e.target.closest("[data-id]"); if (b && S) { markLeft(); playItem(b.dataset.id); } });
 
   function addTime(lane) { P.totalSec++; P.laneSec[lane] = (P.laneSec[lane] || 0) + 1; }
+
+  // anything that plays for 20 seconds counts as seen, so it won't come back as new
+  function markSeen(v, pos) {
+    const s = P.seen[v.id] || (P.seen[v.id] = { at: Date.now() });
+    s.at = Date.now(); if (pos !== undefined) s.pos = Math.floor(pos); delete s.skip;
+  }
+  // leaving a video early: under 20 seconds is a quick skip (a small "not for me")
+  function markLeft() {
+    if (!S || !S.cur) return;
+    const v = byId[S.cur];
+    if (S.itemSec < 20 && v.sec > 60 && !(P.seen[v.id] && P.seen[v.id].done)) P.seen[v.id] = Object.assign(P.seen[v.id] || {}, { at: Date.now(), skip: true });
+    save();
+  }
 
   // one tick per second while something is actually playing
   setInterval(() => {
     if (!S || S.onRecap || $("#v-player").hidden) return;
-    const v = byId[S.queue[S.idx]];
+    const v = byId[S.cur];
     const playing = v.type === "original" ? (OrigPlayer.raf && !OrigPlayer.paused)
       : (yt && yt.getPlayerState && yt.getPlayerState() === 1);
     if (!playing) return;
     S.elapsed++; S.itemSec++; addTime(v.lane);
+    if (S.itemSec >= 20) markSeen(v, v.type === "original" ? S.itemSec : yt.getCurrentTime());
     $("#p-elapsed").textContent = mmss(S.elapsed);
     $("#p-fill").style.width = Math.min(100, (S.elapsed / S.target) * 100) + "%";
     if (S.elapsed % 10 === 0) { save(); renderStats(); }
@@ -241,10 +323,14 @@
 
   function finishItem(completed) {
     if (!S || S.onRecap) return;
-    const v = byId[S.queue[S.idx]];
+    const v = byId[S.cur];
     if (yt && yt.pauseVideo && v.type !== "original") yt.pauseVideo();
     OrigPlayer.stop();
-    if (completed) { P.watched[v.id] = { at: Date.now() }; if (!S.ideas.includes(v.id)) S.ideas.push(v.id); }
+    if (completed) {
+      P.watched[v.id] = { at: Date.now() };
+      P.seen[v.id] = { at: Date.now(), done: true };
+      if (!S.ideas.includes(v.id)) S.ideas.push(v.id);
+    }
     save(); renderStats();
     showRecap(v);
   }
@@ -255,7 +341,9 @@
     $("#orig").hidden = true;
     $("#screen").classList.add("carding");
     $("#b-done").disabled = true; $("#b-skip").disabled = true;
-    const next = byId[S.queue[S.idx + 1]];
+    const next = S.next[0];
+    const timeUp = S.target && S.elapsed >= S.target && !S.timesUp;
+    if (timeUp) S.timesUp = true;
     const label = v.src === "related" ? "Related idea" : "The idea";
     const guessed = P.guessed[v.id] !== undefined;
     const r = $("#recap"); r.style.setProperty("--lc", LANES[v.lane].c);
@@ -269,9 +357,11 @@
         <div class="opts">${v.q.opts.map((o, k) => `<button data-k="${k}">${esc(o)}</button>`).join("")}</div>
         <p class="why" hidden></p></div>` : ""}
       <div class="next">
-        ${next ? `<span class="up" id="up">Up next: <b>${esc(next.t)}</b>, ${mins(next.sec)}</span>
+        ${timeUp ? `<span class="up">That's your ${Math.round(S.target / 60)} minutes.${next ? ` Up next would be <b>${esc(next.t)}</b>.` : ""}</span>
+                   <button class="btn primary" id="r-sum">End break</button>${next ? '<button class="btn" id="r-next">Keep going</button>' : ""}`
+        : next ? `<span class="up" id="up">Up next: <b>${esc(next.t)}</b>, ${mins(next.sec)}</span>
                  <button class="btn primary" id="r-next">Play next</button>`
-               : `<span class="up">That's the whole lineup.</span><button class="btn primary" id="r-sum">See your session</button>`}
+               : `<span class="up">You've started everything in your topics.</span><button class="btn primary" id="r-sum">See your break</button>`}
       </div>`;
     if (v.q) r.querySelector(".opts").addEventListener("click", (e) => {
       const b = e.target.closest("button"); if (!b || r.querySelector(".opts").dataset.done) return;
@@ -284,9 +374,9 @@
       P.guessed[v.id] = k; save(); renderStats();
     });
     r.hidden = false;
-    const nb = r.querySelector("#r-next"); if (nb) nb.addEventListener("click", () => playItem(S.idx + 1));
+    const nb = r.querySelector("#r-next"); if (nb) nb.addEventListener("click", playNext);
     const sb = r.querySelector("#r-sum"); if (sb) sb.addEventListener("click", endSession);
-    if (next) startCountdown(v.q ? 30 : 15);
+    if (next && !timeUp) startCountdown(v.q ? 30 : 15);
     r.scrollTop = 0;
   }
 
@@ -296,20 +386,27 @@
     const tick = () => {
       const up = $("#up"); if (!up || !S || !S.onRecap) return stopCountdown();
       const nb = $("#r-next"); if (nb) nb.textContent = `Play next in ${left}s`;
-      if (left-- <= 0) { stopCountdown(); playItem(S.idx + 1); }
+      if (left-- <= 0) { stopCountdown(); playNext(); }
     };
     tick(); countdown = setInterval(tick, 1000);
   }
-  function stopCountdown() { clearInterval(countdown); countdown = 0; const nb = $("#r-next"); if (nb) nb.textContent = "Play next"; }
+  function stopCountdown() { clearInterval(countdown); countdown = 0; const nb = $("#r-next"); if (nb && $("#up")) nb.textContent = "Play next"; }
 
   $("#b-done").addEventListener("click", () => finishItem(true));
   $("#b-skip").addEventListener("click", () => {
     if (!S) return; OrigPlayer.stop(); if (yt && yt.pauseVideo) yt.pauseVideo();
-    if (S.idx + 1 < S.queue.length) playItem(S.idx + 1); else endSession();
+    markLeft(); playNext();
   });
-  $("#b-end").addEventListener("click", endSession);
+  $("#b-end").addEventListener("click", () => { if (S && !S.onRecap) markLeft(); endSession(); });
   $("#b-fav").addEventListener("click", () => {
-    const v = byId[S.queue[S.idx]]; if (P.fav[v.id]) delete P.fav[v.id]; else P.fav[v.id] = Date.now(); save(); setNow(v);
+    const v = byId[S.cur]; if (P.fav[v.id]) delete P.fav[v.id]; else P.fav[v.id] = Date.now(); save(); setNow(v);
+  });
+  $("#b-like").addEventListener("click", () => { const v = byId[S.cur]; like(v.id); setNow(v); computeNext(); renderNext(); });
+  $("#b-nope").addEventListener("click", () => {
+    if (!S) return; const v = byId[S.cur];
+    dislike(v.id); OrigPlayer.stop(); if (yt && yt.pauseVideo) yt.pauseVideo();
+    S.itemSec = 99; // a "not for me" already counts against it; don't double up with a quick-skip
+    computeNext(); playNext();
   });
   $("#o-pause").addEventListener("click", () => { $("#o-pause").textContent = OrigPlayer.togglePause() ? "Play" : "Pause"; });
   $("#o-next").addEventListener("click", () => OrigPlayer.next());
@@ -328,14 +425,39 @@
       <h2>${S.elapsed >= 60 ? "Nice break. Here's what you took in." : "Short one. Here's where you left off."}</h2>
       <div class="big"><div><b>${Math.round(S.elapsed / 60)}</b><span>minutes</span></div><div><b>${ideas.length}</b><span>videos</span></div><div><b>${S.pts}</b><span>points</span></div></div>
       ${ideas.length ? `<h3 class="sub">The ideas, one line each</h3><ul>${ideas.map((v) => `<li>${ball(v.lane)}<div><b>${esc(v.t)}</b>${esc(v.idea)}</div></li>`).join("")}</ul>` : '<p class="empty">No videos finished this time. Start another one whenever you like.</p>'}
-      <div class="next" style="margin-top:22px"><button class="btn primary" id="again">Another 20 minutes</button><button class="btn" id="tohome">Back home</button></div>`;
-    $("#again").addEventListener("click", () => startSession(buildQueue(20), 20));
+      <div class="next" style="margin-top:22px"><button class="btn primary" id="again">Keep watching</button><button class="btn" id="tohome">Back home</button></div>`;
+    $("#again").addEventListener("click", () => { const n = recommend(1)[0]; if (n) startWatch(n.id); else { show("home"); renderHome(); } });
     $("#tohome").addEventListener("click", () => { show("home"); renderHome(); });
     S = null;
     show("sum");
   }
 
+  /* ---------- moving your history between devices (copy here, paste there) ---------- */
+  const enc = (o) => "HT1:" + btoa(unescape(encodeURIComponent(JSON.stringify(o))));
+  const dec = (s) => JSON.parse(decodeURIComponent(escape(atob(s.trim().replace(/^HT1:/, "")))));
+  $("#mv-copy").addEventListener("click", () => {
+    const code = enc(P), box = $("#mv-text"), msg = $("#mv-msg");
+    const fallback = () => { box.value = code; box.focus(); box.select(); msg.textContent = "Selected. Copy it, then paste it on your other device."; };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(code).then(() => { msg.textContent = "Copied. Paste it into this box on your other device."; }, fallback);
+    else fallback();
+  });
+  $("#mv-merge").addEventListener("click", () => {
+    const msg = $("#mv-msg"); let o;
+    try { o = dec($("#mv-text").value); } catch (e) { msg.textContent = "That doesn't look like a Halftime history code. Copy it again on the other device."; return; }
+    const newer = (a, b) => (!a ? b : !b ? a : (b.at || b) > (a.at || a) ? b : a);
+    for (const k of ["seen", "watched", "fav", "shortsSeen", "shortsFav"]) {
+      const A = P[k] || (P[k] = {}), B = o[k] || {};
+      for (const id of Object.keys(B)) A[id] = newer(A[id], B[id]);
+    }
+    for (const k of ["likes", "guessed"]) P[k] = Object.assign({}, o[k] || {}, P[k]); // this device wins ties
+    P.totalSec = Math.max(P.totalSec, o.totalSec || 0); P.points = Math.max(P.points, o.points || 0);
+    for (const [k, s] of Object.entries(o.laneSec || {})) P.laneSec[k] = Math.max(P.laneSec[k] || 0, s);
+    save(); $("#mv-text").value = ""; renderHome();
+    const n = Object.keys(o.seen || {}).length;
+    msg.textContent = `Done. ${n} ${n === 1 ? "video" : "videos"} from your other device ${n === 1 ? "is" : "are"} now marked here too.`;
+  });
+
   renderHome();
   // shared with shorts.js, plus debug hooks for testing
-  window.__rp = { buildQueue, P: () => P, save, renderStats, addTime, LANES, ball, esc, ALL, startSession, finishItem, get S() { return S; } };
+  window.__rp = { recommend, taste, score, like, dislike, P: () => P, save, renderStats, addTime, LANES, ball, esc, ALL, SHORTS, META, startWatch, finishItem, get S() { return S; } };
 })();

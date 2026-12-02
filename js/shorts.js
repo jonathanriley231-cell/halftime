@@ -7,27 +7,38 @@
 
   async function load() {
     if (SHORTS) return;
-    try { SHORTS = await (await fetch("data/shorts.json?v=3", { cache: "no-cache" })).json(); }
+    if (R().SHORTS && R().SHORTS.length) { SHORTS = R().SHORTS; return; }
+    try { SHORTS = await (await fetch("data/shorts.json?v=7", { cache: "no-cache" })).json(); }
     catch (e) { SHORTS = []; }
   }
 
-  // unseen shorts first (shuffled), then ones you've seen, oldest first
+  // only shorts you haven't seen, best match for you first; no loop back to old ones
   function order() {
-    const seen = R().P().shortsSeen || {};
-    const fresh = SHORTS.filter((s) => !seen[s.id]).sort(() => Math.random() - 0.5);
-    const old = SHORTS.filter((s) => seen[s.id]).sort((a, b) => seen[a.id] - seen[b.id]);
-    return [...fresh, ...old];
+    const r = R(), P = r.P(), seen = P.shortsSeen || {}, T = r.taste();
+    const ranked = SHORTS.filter((s) => !seen[s.id] && P.likes[s.id] !== -1 && r.LANES[s.lane] && P.lanesOn.includes(s.lane))
+      .map((s) => [s, r.score(s, T)]);
+    // mix it up: a channel never shows twice within three shorts (if anything else is left),
+    // and each time a channel shows up, its next short ranks a little lower
+    const out = [], used = {};
+    while (ranked.length) {
+      const recent = out.slice(-2).map((s) => s.ch);
+      let best = -1, bestScore = -Infinity;
+      ranked.forEach(([s, sc], k) => { const v = sc - 0.4 * (used[s.ch] || 0) - (recent.includes(s.ch) ? 99 : 0); if (v > bestScore) { bestScore = v; best = k; } });
+      const s = ranked.splice(best, 1)[0][0]; used[s.ch] = (used[s.ch] || 0) + 1; out.push(s);
+    }
+    return out;
   }
 
   function slide(s, i) {
-    const r = R(), fav = !!(r.P().shortsFav || {})[s.id];
+    const r = R(), fav = r.P().likes[s.id] === 1;
     return `<section class="short paused" data-i="${i}" aria-label="${r.esc(s.t)}">
       <div class="frame" style="background-image:url('https://i.ytimg.com/vi/${s.id}/hqdefault.jpg')">
         <div class="slot"></div>
         <button class="tap" aria-label="Play or pause"><span class="play" aria-hidden="true">▶</span></button>
         <div class="cap2"><span class="lane">${r.ball(s.lane)}${r.LANES[s.lane].name}</span><span class="t">${r.esc(s.t)}</span><span class="note">${r.esc(s.ch)}</span></div>
         <div class="rail">
-          <div><button class="sv" aria-pressed="${fav}" aria-label="Save this short">${fav ? "♥" : "♡"}</button><small>${fav ? "Saved" : "Save"}</small></div>
+          <div><button class="sv" aria-pressed="${fav}" aria-label="Like this short">${fav ? "♥" : "♡"}</button><small>${fav ? "Liked" : "Like"}</small></div>
+          <div><button class="nope" aria-label="Not for me, skip it">👎</button><small>Pass</small></div>
           ${s.idea ? `<div><button class="id" aria-pressed="false" aria-label="Show the takeaway">💡</button><small>Idea</small></div>` : ""}
         </div>
         ${s.idea ? `<p class="ideabox" hidden>${r.esc(s.idea)}</p>` : ""}
@@ -37,9 +48,8 @@
   function render() {
     list = order();
     $("#feed").innerHTML = list.map(slide).join("") +
-      `<section class="end"><h2>You're caught up.</h2><p class="note">That's every short on your approved list.</p>
-        <div class="next" style="justify-content:center"><button class="btn primary" id="sh-top">Watch again from the top</button><button class="btn" id="sh-lineup">Back home</button></div></section>`;
-    $("#sh-top").addEventListener("click", () => { $("#feed").scrollTo({ top: 0 }); });
+      `<section class="end"><h2>You're caught up.</h2><p class="note">You've seen every short from your channels. New ones arrive every Saturday.</p>
+        <div class="next" style="justify-content:center"><button class="btn primary" id="sh-lineup">Back home</button></div></section>`;
     $("#sh-lineup").addEventListener("click", () => $("#nav-lineup").click());
     obs = new IntersectionObserver((entries) => {
       for (const e of entries) if (e.isIntersecting && e.intersectionRatio >= 0.6) activate(+e.target.dataset.i);
@@ -94,7 +104,7 @@
     if (!open || !player || !player.getPlayerState || player.getPlayerState() !== 1) return;
     const s = list[active]; if (!s) return;
     R().addTime(s.lane); played++; ticks++;
-    if (played >= s.sec * 0.8) markSeen(s);
+    if (played >= 3) markSeen(s); // started counts as seen, so it won't come back
     if (ticks % 10 === 0) { R().save(); R().renderStats(); }
   }, 1000);
 
@@ -107,11 +117,15 @@
       if (!player || !player.getPlayerState) return;
       if (player.getPlayerState() === 1) player.pauseVideo(); else player.playVideo();
     } else if (e.target.closest(".sv")) {
+      // a like also saves it, and teaches the feed what you're into
       const P = R().P(); P.shortsFav = P.shortsFav || {};
-      if (P.shortsFav[s.id]) delete P.shortsFav[s.id]; else P.shortsFav[s.id] = Date.now();
+      R().like(s.id);
+      if (P.likes[s.id] === 1) P.shortsFav[s.id] = Date.now(); else delete P.shortsFav[s.id];
       R().save();
-      const on = !!P.shortsFav[s.id], b = box.querySelector(".sv");
-      b.setAttribute("aria-pressed", on); b.textContent = on ? "♥" : "♡"; b.nextElementSibling.textContent = on ? "Saved" : "Save";
+      const on = P.likes[s.id] === 1, b = box.querySelector(".sv");
+      b.setAttribute("aria-pressed", on); b.textContent = on ? "♥" : "♡"; b.nextElementSibling.textContent = on ? "Liked" : "Like";
+    } else if (e.target.closest(".nope")) {
+      const P = R().P(); P.likes[s.id] = -1; markSeen(s); R().save(); go(1);
     } else if (e.target.closest(".id")) {
       const b = box.querySelector(".id"), p = box.querySelector(".ideabox");
       p.hidden = !p.hidden; b.setAttribute("aria-pressed", !p.hidden);

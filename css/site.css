@@ -317,3 +317,11 @@ button.avatar.sm:hover{transform:scale(1.06)}
 .chiprow button{white-space:nowrap}
 .foot{color:var(--faint);font-size:12.5px;margin-top:80px;border-top:1px solid var(--line);padding-top:18px;max-width:80ch}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+/* v10: a dismissed card turns into a small note with Undo / Hide channel */
+.cardw.gone{flex-direction:column;justify-content:center;gap:10px;min-height:120px;padding:18px;border:1.5px dashed var(--line-strong);border-radius:14px;color:var(--muted);font-size:14.5px;animation:gonein .18s ease-out}
+.cardw.gone p{margin:0}.cardw.gone b{color:var(--text);font-weight:650}
+.gbtns{display:flex;flex-wrap:wrap;gap:6px;margin-left:-10px}.gbtns .btn{color:var(--text);font-weight:600}
+@keyframes gonein{from{opacity:0;transform:scale(.98)}to{opacity:1;transform:none}}
+.chhead .chblock{margin-left:auto;flex:none}
+@media (max-width:560px){.chhead{flex-wrap:wrap}.chhead .chblock{margin-left:0}}
+#c-hidden{margin:-18px 0 24px}

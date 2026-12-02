@@ -19,9 +19,9 @@
 
   /* ---------- data ---------- */
   let VIDEOS = [], SHORTS = [];
-  try { VIDEOS = await (await fetch("data/videos.json?v=7", { cache: "no-cache" })).json(); }
+  try { VIDEOS = await (await fetch("data/videos.json?v=8", { cache: "no-cache" })).json(); }
   catch (e) { $("#fy-grid").innerHTML = '<p class="empty">The video list didn\'t load. Open this page through its web address, not as a file on your computer.</p>'; }
-  try { SHORTS = await (await fetch("data/shorts.json?v=7", { cache: "no-cache" })).json(); } catch (e) { SHORTS = []; }
+  try { SHORTS = await (await fetch("data/shorts.json?v=8", { cache: "no-cache" })).json(); } catch (e) { SHORTS = []; }
   const ALL = [...VIDEOS, ...(window.ORIGINALS || [])];
   const byId = Object.fromEntries(ALL.map((v) => [v.id, v]));
   const META = Object.fromEntries([...ALL, ...SHORTS].map((v) => [v.id, v])); // everything, shorts included, for taste
@@ -93,15 +93,22 @@
     let pool = ALL.filter((v) => P.lanesOn.includes(v.lane) && !P.seen[v.id] && !blocked(v.id) && !skip.has(v.id));
     if (!pool.length) // everything's been seen: bring back what you liked or finished, oldest first
       pool = ALL.filter((v) => P.lanesOn.includes(v.lane) && !blocked(v.id) && !skip.has(v.id) && P.seen[v.id] && (P.likes[v.id] === 1 || P.seen[v.id].done) && Date.now() - P.seen[v.id].at > 7 * 86400000);
-    const ranked = pool.map((v) => [v, score(v, T, after)]).sort((a, b) => b[1] - a[1]).map((x) => x[0]);
+    const sc = new Map(pool.map((v) => [v, score(v, T, after)]));
+    const ranked = pool.slice().sort((a, b) => sc.get(b) - sc.get(a));
     const out = [], perCh = {}, perLane = {}, laneCap = Math.max(2, Math.ceil(n * 0.4));
+    // a bigger page gets at least one video from every topic you have on, so nothing gets buried
+    if (n >= 8) for (const L of P.lanesOn) {
+      const v = ranked.find((x) => x.lane === L); if (!v) continue;
+      perCh[v.ch] = (perCh[v.ch] || 0) + 1; perLane[L] = (perLane[L] || 0) + 1; out.push(v);
+    }
     for (const v of ranked) {
+      if (out.includes(v)) continue;
       if (out.length >= n) break;
       if ((perCh[v.ch] || 0) >= 2 || (perLane[v.lane] || 0) >= laneCap) continue;
       perCh[v.ch] = (perCh[v.ch] || 0) + 1; perLane[v.lane] = (perLane[v.lane] || 0) + 1; out.push(v);
     }
     for (const v of ranked) { if (out.length >= n) break; if (!out.includes(v)) out.push(v); }
-    return out;
+    return out.sort((a, b) => sc.get(b) - sc.get(a));
   }
   // a started video you can pick back up
   const resumable = (v) => { const s = P.seen[v.id]; return s && !s.done && !s.skip && !blocked(v.id) && v.type !== "original" && (s.pos || 0) >= 60 && s.pos < v.sec - 45; };
@@ -141,13 +148,32 @@
       : `<div class="thumb" style="background-image:url('${thumbUrl(v)}')">${flags}</div>`;
     return `<button class="card ${v.type === "original" ? "orig" : ""} ${seen ? "watched" : ""} ${extra}" data-id="${esc(v.id)}" style="--lc:${LANES[v.lane].c}">
       ${thumb}<div class="meta"><span class="ttl">${esc(v.t)}</span>
-      <span class="ch">${ball(v.lane)}${esc(v.ch)}${v.date ? `<span class="age">${ago(v.date)}</span>` : ""}${v.tag ? `<span class="tag">${esc(v.tag)}</span>` : ""}${P.likes[v.id] === 1 ? '<span class="tag">Liked</span>' : ""}</span></div></button>`;
+      <span class="ch">${ball(v.lane)}<span class="chlink" data-ch="${esc(v.ch)}">${esc(v.ch)}</span>${v.date ? `<span class="age">${ago(v.date)}</span>` : ""}${v.tag ? `<span class="tag">${esc(v.tag)}</span>` : ""}${P.likes[v.id] === 1 ? '<span class="tag">Liked</span>' : ""}</span></div></button>`;
   }
 
   // For you: a fresh, ranked grid every time you come home
   let feedList = [], feedShown = 12;
+  // "Because you liked ___": the closest unseen matches to the last thing you liked
+  let bylIds = [];
+  function renderByl() {
+    const likedIds = Object.keys(P.likes).filter((id) => P.likes[id] === 1 && META[id]);
+    const src = likedIds.length ? META[likedIds[likedIds.length - 1]] : null;
+    let list = [];
+    if (src) {
+      const T = taste();
+      list = ALL.filter((v) => v.id !== src.id && P.lanesOn.includes(v.lane) && !P.seen[v.id] && !blocked(v.id))
+        .map((v) => [v, sim(v, src) * 3 + (v.ch === src.ch ? 0.6 : 0) + (v.lane === src.lane ? 0.3 : 0) + score(v, T) * 0.15])
+        .sort((a, b) => b[1] - a[1]).slice(0, 8).map((x) => x[0]);
+    }
+    bylIds = list.map((v) => v.id);
+    $("#byl-sec").hidden = list.length < 3;
+    if (list.length >= 3) {
+      $("#byl-h").textContent = `Because you liked "${src.t.length > 48 ? src.t.slice(0, 46).trim() + "…" : src.t}"`;
+      $("#byl-row").innerHTML = list.map((v) => cardHTML(v)).join("");
+    }
+  }
   function renderFeed(reshuffle = true) {
-    if (reshuffle) { feedList = recommend(60); feedShown = 12; }
+    if (reshuffle) { renderByl(); feedList = recommend(60, { exclude: $("#byl-sec").hidden ? [] : bylIds }); feedShown = 12; }
     $("#fy-grid").innerHTML = feedList.length
       ? feedList.slice(0, feedShown).map((v) => `<div class="cardw">${cardHTML(v)}<button class="nfm" data-nfm="${esc(v.id)}" aria-label="Not for me: ${esc(v.t)}" title="Not for me">✕</button></div>`).join("")
       : '<p class="empty">You\'ve started everything in these topics. New videos arrive every Saturday, or turn another topic back on.</p>';
@@ -163,7 +189,7 @@
     if (x) { dislike(x.dataset.nfm); feedList = feedList.filter((v) => v.id !== x.dataset.nfm); renderFeed(false); return; }
     const c = e.target.closest(".card"); if (c) startWatch(c.dataset.id);
   });
-  $("#cont-row").addEventListener("click", (e) => { const c = e.target.closest(".card"); if (c) startWatch(c.dataset.id); });
+  for (const g of ["#cont-row", "#byl-row", "#s-grid", "#c-grid"]) $(g).addEventListener("click", (e) => { const c = e.target.closest(".card"); if (c) startWatch(c.dataset.id); });
 
   // break timer: off, or a length that marks halftime and checks in when time's up
   function renderTimer() {
@@ -199,11 +225,13 @@
 
   /* ---------- views ---------- */
   let S = null;           // what you're watching now
+  let curView = "home", backTo = "home";
   let yt = null, pending = null, countdown = 0;
   window.onYouTubeIframeAPIReady = () => {};
 
   function show(view) {
-    for (const v of ["home", "player", "sum", "shorts"]) $("#v-" + v).hidden = v !== view;
+    for (const v of ["home", "player", "sum", "shorts", "search", "channel"]) $("#v-" + v).hidden = v !== view;
+    curView = view;
     document.body.classList.toggle("shorts-on", view === "shorts");
     $("#nav-lineup").setAttribute("aria-current", view === "shorts" ? "false" : "page");
     $("#nav-shorts").setAttribute("aria-current", view === "shorts" ? "page" : "false");
@@ -243,7 +271,8 @@
 
   function setNow(v) {
     $("#n-lane").innerHTML = ball(v.lane) + LANES[v.lane].name; $("#n-lane").style.setProperty("--lc", LANES[v.lane].c);
-    $("#n-title").textContent = v.t; $("#n-ch").textContent = v.ch + (v.date ? ", " + ago(v.date) : "") + (v.tag ? " (" + v.tag.toLowerCase() + ")" : "");
+    $("#n-title").textContent = v.t;
+    $("#n-ch").innerHTML = `<span class="chlink" data-ch="${esc(v.ch)}">${esc(v.ch)}</span>` + esc((v.date ? ", " + ago(v.date) : "") + (v.tag ? " (" + v.tag.toLowerCase() + ")" : ""));
     const f = $("#b-fav"); f.setAttribute("aria-pressed", !!P.fav[v.id]); f.textContent = P.fav[v.id] ? "Saved" : "Save";
     const l = $("#b-like"); l.setAttribute("aria-pressed", P.likes[v.id] === 1); l.textContent = P.likes[v.id] === 1 ? "👍 Liked" : "👍 Like";
   }
@@ -432,6 +461,68 @@
     show("sum");
   }
 
+  /* ---------- search and channel pages ---------- */
+  const norm = (s) => String(s).toLowerCase().replace(/[^a-z0-9 ]+/g, " ");
+  // nicknames people actually search for
+  const ALIAS = { "Marques Brownlee": "mkbhd", "StatQuest with Josh Starmer": "statquest josh starmer", "CarterPCs": "carter pcs", "Two Cents": "pbs", "KFF Health News": "kff", "AHealthcareZ - Healthcare Finance Explained": "ahealthcarez", "DECADE by Scott Fawcett": "decade golf", "LastWeekTonight": "john oliver last week tonight" };
+  const chName = (n) => norm(n + " " + (ALIAS[n] || ""));
+  const CHANNELS = (() => { // channel name -> its videos and Shorts
+    const m = {};
+    for (const v of VIDEOS) (m[v.ch] || (m[v.ch] = { vids: [], shorts: 0, lanes: {} })).vids.push(v);
+    for (const s of SHORTS) { const c = m[s.ch] || (m[s.ch] = { vids: [], shorts: 0, lanes: {} }); c.shorts++; }
+    for (const [n, c] of Object.entries(m)) for (const v of c.vids) c.lanes[v.lane] = (c.lanes[v.lane] || 0) + 1;
+    return m;
+  })();
+  const chLane = (n) => { const l = CHANNELS[n] && Object.entries(CHANNELS[n].lanes).sort((a, b) => b[1] - a[1])[0]; return l ? l[0] : (SHORTS.find((s) => s.ch === n) || {}).lane || "ai"; };
+  const chipHTML = (n) => `<button class="chip" data-ch="${esc(n)}" style="--lc:${LANES[chLane(n)].c}"><span class="cav">${esc(n.trim()[0] || "?")}</span>${esc(n)}</button>`;
+  function openSearch() {
+    if (S) stopSession();
+    backTo = curView === "channel" ? "home" : curView === "search" ? backTo : curView === "shorts" ? "home" : curView;
+    show("search"); runSearch(); setTimeout(() => $("#q").focus(), 50);
+  }
+  function runSearch() {
+    const q = norm($("#q").value).trim(), terms = q.split(/\s+/).filter(Boolean);
+    const names = Object.keys(CHANNELS).filter((n) => CHANNELS[n].vids.length);
+    if (!terms.length) {
+      $("#s-chs").innerHTML = names.sort((a, b) => a.localeCompare(b)).map(chipHTML).join("");
+      $("#s-note").textContent = `Your ${names.length} channels. Tap one to see everything from it, or type to search.`;
+      $("#s-grid").innerHTML = ""; return;
+    }
+    const hay = (v) => norm(`${v.t} ${v.idea || ""} ${v.tag || ""} ${LANES[v.lane].name}`) + " " + chName(v.ch);
+    const hits = ALL.filter((v) => terms.every((t) => hay(v).includes(t)))
+      .map((v) => [v, terms.filter((t) => norm(v.t).includes(t)).length * 2 + terms.filter((t) => chName(v.ch).includes(t)).length + (P.seen[v.id] ? -1 : 0)])
+      .sort((a, b) => b[1] - a[1] || newest(a[0], b[0])).map((x) => x[0]);
+    const chHits = names.filter((n) => terms.every((t) => chName(n).includes(t)));
+    $("#s-chs").innerHTML = chHits.map(chipHTML).join("");
+    $("#s-note").textContent = hits.length ? `${hits.length} ${hits.length === 1 ? "video" : "videos"}` : "Nothing matches that. Try one word, like a topic or a channel.";
+    $("#s-grid").innerHTML = hits.slice(0, 60).map((v) => cardHTML(v)).join("");
+  }
+  $("#search-btn").addEventListener("click", openSearch);
+  $("#q").addEventListener("input", runSearch);
+  $("#q").addEventListener("keydown", (e) => { if (e.key === "Enter") $("#q").blur(); });
+  $("#s-back").addEventListener("click", () => { $("#q").value = ""; backTo === "home" ? goHome() : show(backTo); });
+  $("#s-chs").addEventListener("click", (e) => { const b = e.target.closest("[data-ch]"); if (b) openChannel(b.dataset.ch); });
+
+  let chBack = "home";
+  function openChannel(name) {
+    if (S) stopSession();
+    chBack = curView === "search" ? "search" : curView === "shorts" ? "home" : "home";
+    const c = CHANNELS[name] || { vids: [], shorts: 0 }, lane = chLane(name);
+    const vids = c.vids.slice().sort(newest), seenN = vids.filter((v) => P.seen[v.id]).length;
+    $("#c-av").textContent = name.trim()[0] || "?"; $("#c-av").style.setProperty("--lc", LANES[lane].c);
+    $("#c-name").textContent = name;
+    $("#c-meta").textContent = [LANES[lane].name, `${vids.length} ${vids.length === 1 ? "video" : "videos"}`, c.shorts ? `${c.shorts} Shorts` : "", vids.length ? `${seenN} watched` : ""].filter(Boolean).join(", ");
+    $("#c-grid").innerHTML = vids.length ? vids.map((v) => cardHTML(v)).join("") : '<p class="empty">This channel only has Shorts in Halftime so far. Find them in the Shorts tab.</p>';
+    show("channel");
+  }
+  $("#c-back").addEventListener("click", () => { if (chBack === "search") { show("search"); runSearch(); } else goHome(); });
+  // a channel name anywhere (cards, the player) opens that channel; runs before the card's own click
+  document.addEventListener("click", (e) => {
+    const l = e.target.closest(".chlink"); if (!l) return;
+    e.stopPropagation(); e.preventDefault();
+    if (S && S.elapsed > 30) { const n = l.dataset.ch; endSession(); openChannel(n); } else openChannel(l.dataset.ch);
+  }, true);
+
   /* ---------- moving your history between devices (copy here, paste there) ---------- */
   const enc = (o) => "HT1:" + btoa(unescape(encodeURIComponent(JSON.stringify(o))));
   const dec = (s) => JSON.parse(decodeURIComponent(escape(atob(s.trim().replace(/^HT1:/, "")))));
@@ -459,5 +550,5 @@
 
   renderHome();
   // shared with shorts.js, plus debug hooks for testing
-  window.__rp = { recommend, taste, score, like, dislike, P: () => P, save, renderStats, addTime, LANES, ball, esc, ALL, SHORTS, META, startWatch, finishItem, get S() { return S; } };
+  window.__rp = { recommend, taste, score, like, dislike, P: () => P, save, renderStats, addTime, LANES, ball, esc, ALL, SHORTS, META, CHANNELS, openChannel, openSearch, startWatch, finishItem, get S() { return S; } };
 })();

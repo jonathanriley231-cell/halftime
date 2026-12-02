@@ -19,9 +19,9 @@
 
   /* ---------- data ---------- */
   let VIDEOS = [], SHORTS = [];
-  try { VIDEOS = await (await fetch("data/videos.json?v=8", { cache: "no-cache" })).json(); }
+  try { VIDEOS = await (await fetch("data/videos.json?v=9", { cache: "no-cache" })).json(); }
   catch (e) { $("#fy-grid").innerHTML = '<p class="empty">The video list didn\'t load. Open this page through its web address, not as a file on your computer.</p>'; }
-  try { SHORTS = await (await fetch("data/shorts.json?v=8", { cache: "no-cache" })).json(); } catch (e) { SHORTS = []; }
+  try { SHORTS = await (await fetch("data/shorts.json?v=9", { cache: "no-cache" })).json(); } catch (e) { SHORTS = []; }
   const ALL = [...VIDEOS, ...(window.ORIGINALS || [])];
   const byId = Object.fromEntries(ALL.map((v) => [v.id, v]));
   const META = Object.fromEntries([...ALL, ...SHORTS].map((v) => [v.id, v])); // everything, shorts included, for taste
@@ -90,14 +90,15 @@
   // pick n videos you haven't started, best first, with no channel more than twice and no topic over 40%
   function recommend(n, opts = {}) {
     const T = taste(), skip = new Set(opts.exclude || []), after = opts.after ? META[opts.after] : null;
-    let pool = ALL.filter((v) => P.lanesOn.includes(v.lane) && !P.seen[v.id] && !blocked(v.id) && !skip.has(v.id));
+    const fits = (v) => (opts.only ? v.lane === opts.only : P.lanesOn.includes(v.lane)) && (!opts.newOnly || (v.date && daysOld(v.date) <= 7));
+    let pool = ALL.filter((v) => fits(v) && !P.seen[v.id] && !blocked(v.id) && !skip.has(v.id));
     if (!pool.length) // everything's been seen: bring back what you liked or finished, oldest first
-      pool = ALL.filter((v) => P.lanesOn.includes(v.lane) && !blocked(v.id) && !skip.has(v.id) && P.seen[v.id] && (P.likes[v.id] === 1 || P.seen[v.id].done) && Date.now() - P.seen[v.id].at > 7 * 86400000);
+      pool = ALL.filter((v) => fits(v) && !blocked(v.id) && !skip.has(v.id) && P.seen[v.id] && (P.likes[v.id] === 1 || P.seen[v.id].done) && Date.now() - P.seen[v.id].at > 7 * 86400000);
     const sc = new Map(pool.map((v) => [v, score(v, T, after)]));
     const ranked = pool.slice().sort((a, b) => sc.get(b) - sc.get(a));
-    const out = [], perCh = {}, perLane = {}, laneCap = Math.max(2, Math.ceil(n * 0.4));
+    const out = [], perCh = {}, perLane = {}, laneCap = opts.only ? n : Math.max(2, Math.ceil(n * 0.4));
     // a bigger page gets at least one video from every topic you have on, so nothing gets buried
-    if (n >= 8) for (const L of P.lanesOn) {
+    if (n >= 8 && !opts.only) for (const L of P.lanesOn) {
       const v = ranked.find((x) => x.lane === L); if (!v) continue;
       perCh[v.ch] = (perCh[v.ch] || 0) + 1; perLane[L] = (perLane[L] || 0) + 1; out.push(v);
     }
@@ -152,7 +153,14 @@
   }
 
   // For you: a fresh, ranked grid every time you come home
-  let feedList = [], feedShown = 12;
+  let feedList = [], feedShown = 12, chip = "all";
+  // chips across the top of the feed, like YouTube's: a quick filter that doesn't change your topics
+  function renderChips() {
+    const opts = [["all", "All"], ["new", "New this week"], ...P.lanesOn.map((k) => [k, LANES[k].name])];
+    if (!opts.some(([k]) => k === chip)) chip = "all";
+    $("#fy-chips").innerHTML = opts.map(([k, n]) => `<button data-c="${k}" aria-pressed="${chip === k}">${LANES[k] ? ball(k) : ""}${n}</button>`).join("");
+  }
+  $("#fy-chips").addEventListener("click", (e) => { const b = e.target.closest("[data-c]"); if (!b) return; chip = b.dataset.c; renderFeed(); });
   // "Because you liked ___": the closest unseen matches to the last thing you liked
   let bylIds = [];
   function renderByl() {
@@ -173,9 +181,16 @@
     }
   }
   function renderFeed(reshuffle = true) {
-    if (reshuffle) { renderByl(); feedList = recommend(60, { exclude: $("#byl-sec").hidden ? [] : bylIds }); feedShown = 12; }
+    renderChips();
+    if (reshuffle) {
+      renderByl();
+      const o = { exclude: $("#byl-sec").hidden ? [] : bylIds };
+      if (chip === "new") o.newOnly = true; else if (chip !== "all") o.only = chip;
+      feedList = recommend(60, o); feedShown = 12;
+    }
     $("#fy-grid").innerHTML = feedList.length
       ? feedList.slice(0, feedShown).map((v) => `<div class="cardw">${cardHTML(v)}<button class="nfm" data-nfm="${esc(v.id)}" aria-label="Not for me: ${esc(v.t)}" title="Not for me">✕</button></div>`).join("")
+      : chip === "new" ? '<p class="empty">Nothing new this week that you haven\'t started. New videos arrive every Saturday.</p>'
       : '<p class="empty">You\'ve started everything in these topics. New videos arrive every Saturday, or turn another topic back on.</p>';
     $("#fy-more").hidden = feedShown >= feedList.length;
     const cont = Object.entries(P.seen).filter(([id]) => byId[id] && resumable(byId[id])).sort((a, b) => b[1].at - a[1].at).slice(0, 8).map(([id]) => byId[id]);
@@ -189,7 +204,7 @@
     if (x) { dislike(x.dataset.nfm); feedList = feedList.filter((v) => v.id !== x.dataset.nfm); renderFeed(false); return; }
     const c = e.target.closest(".card"); if (c) startWatch(c.dataset.id);
   });
-  for (const g of ["#cont-row", "#byl-row", "#s-grid", "#c-grid"]) $(g).addEventListener("click", (e) => { const c = e.target.closest(".card"); if (c) startWatch(c.dataset.id); });
+  for (const g of ["#cont-row", "#byl-row", "#s-grid", "#c-grid", "#hist-row", "#liked-row"]) $(g).addEventListener("click", (e) => { const c = e.target.closest(".card"); if (c) startWatch(c.dataset.id); });
 
   // break timer: off, or a length that marks halftime and checks in when time's up
   function renderTimer() {
@@ -230,7 +245,7 @@
   window.onYouTubeIframeAPIReady = () => {};
 
   function show(view) {
-    for (const v of ["home", "player", "sum", "shorts", "search", "channel"]) $("#v-" + v).hidden = v !== view;
+    for (const v of ["home", "player", "sum", "shorts", "search", "channel", "you"]) $("#v-" + v).hidden = v !== view;
     curView = view;
     document.body.classList.toggle("shorts-on", view === "shorts");
     $("#nav-lineup").setAttribute("aria-current", view === "shorts" ? "false" : "page");
@@ -437,6 +452,20 @@
     S.itemSec = 99; // a "not for me" already counts against it; don't double up with a quick-skip
     computeNext(); playNext();
   });
+  // YouTube's keyboard shortcuts on a laptop: K pause/play, J/L back/forward 10 s, Shift+N next
+  document.addEventListener("keydown", (e) => {
+    const t = e.target && e.target.closest ? e.target : document.body;
+    if (!S || $("#v-player").hidden || t.closest("input,textarea") || e.metaKey || e.ctrlKey || e.altKey) return;
+    const v = byId[S.cur], k = e.key.toLowerCase(), isYT = v.type !== "original" && yt && yt.getPlayerState;
+    if (k === "k" && !S.onRecap) {
+      e.preventDefault();
+      if (isYT) { yt.getPlayerState() === 1 ? yt.pauseVideo() : yt.playVideo(); } else $("#o-pause").click();
+    } else if ((k === "j" || k === "l") && isYT && !S.onRecap) {
+      e.preventDefault(); yt.seekTo(Math.max(0, yt.getCurrentTime() + (k === "l" ? 10 : -10)), true);
+    } else if (k === "n" && e.shiftKey) {
+      e.preventDefault(); if (S.onRecap) playNext(); else $("#b-skip").click();
+    }
+  });
   $("#o-pause").addEventListener("click", () => { $("#o-pause").textContent = OrigPlayer.togglePause() ? "Play" : "Pause"; });
   $("#o-next").addEventListener("click", () => OrigPlayer.next());
   $("#o-voice").addEventListener("click", () => {
@@ -460,6 +489,18 @@
     S = null;
     show("sum");
   }
+
+  /* ---------- You: history, likes, saved, all videos ---------- */
+  function openYou() {
+    if (S && S.elapsed > 30) endSession(); else if (S) stopSession();
+    const hist = Object.entries(P.seen).filter(([id, s]) => byId[id] && !s.skip).sort((a, b) => b[1].at - a[1].at).slice(0, 30).map(([id]) => byId[id]);
+    $("#hist-sec").hidden = !hist.length; $("#hist-row").innerHTML = hist.map((v) => cardHTML(v)).join("");
+    const liked = Object.keys(P.likes).filter((id) => P.likes[id] === 1 && byId[id]).reverse().map((id) => byId[id]);
+    $("#liked-sec").hidden = !liked.length; $("#liked-row").innerHTML = liked.map((v) => cardHTML(v)).join("");
+    renderFilters(); renderLibrary();
+    show("you");
+  }
+  $("#you-btn").addEventListener("click", openYou);
 
   /* ---------- search and channel pages ---------- */
   const norm = (s) => String(s).toLowerCase().replace(/[^a-z0-9 ]+/g, " ");
@@ -506,7 +547,7 @@
   let chBack = "home";
   function openChannel(name) {
     if (S) stopSession();
-    chBack = curView === "search" ? "search" : curView === "shorts" ? "home" : "home";
+    chBack = curView === "search" ? "search" : curView === "you" ? "you" : "home";
     const c = CHANNELS[name] || { vids: [], shorts: 0 }, lane = chLane(name);
     const vids = c.vids.slice().sort(newest), seenN = vids.filter((v) => P.seen[v.id]).length;
     $("#c-av").textContent = name.trim()[0] || "?"; $("#c-av").style.setProperty("--lc", LANES[lane].c);
@@ -515,7 +556,7 @@
     $("#c-grid").innerHTML = vids.length ? vids.map((v) => cardHTML(v)).join("") : '<p class="empty">This channel only has Shorts in Halftime so far. Find them in the Shorts tab.</p>';
     show("channel");
   }
-  $("#c-back").addEventListener("click", () => { if (chBack === "search") { show("search"); runSearch(); } else goHome(); });
+  $("#c-back").addEventListener("click", () => { if (chBack === "search") { show("search"); runSearch(); } else if (chBack === "you") openYou(); else goHome(); });
   // a channel name anywhere (cards, the player) opens that channel; runs before the card's own click
   document.addEventListener("click", (e) => {
     const l = e.target.closest(".chlink"); if (!l) return;
@@ -550,5 +591,5 @@
 
   renderHome();
   // shared with shorts.js, plus debug hooks for testing
-  window.__rp = { recommend, taste, score, like, dislike, P: () => P, save, renderStats, addTime, LANES, ball, esc, ALL, SHORTS, META, CHANNELS, openChannel, openSearch, startWatch, finishItem, get S() { return S; } };
+  window.__rp = { recommend, taste, score, like, dislike, P: () => P, save, renderStats, addTime, LANES, ball, esc, ALL, SHORTS, META, CHANNELS, openChannel, openSearch, openYou, startWatch, finishItem, get S() { return S; } };
 })();

@@ -8,14 +8,15 @@
   async function load() {
     if (SHORTS) return;
     if (R().SHORTS && R().SHORTS.length) { SHORTS = R().SHORTS; return; }
-    try { SHORTS = await (await fetch("data/shorts.json?v=7", { cache: "no-cache" })).json(); }
+    try { SHORTS = await (await fetch("data/shorts.json?v=10", { cache: "no-cache" })).json(); }
     catch (e) { SHORTS = []; }
   }
 
   // only shorts you haven't seen, best match for you first; no loop back to old ones
   function order() {
     const r = R(), P = r.P(), seen = P.shortsSeen || {}, T = r.taste();
-    const ranked = SHORTS.filter((s) => !seen[s.id] && P.likes[s.id] !== -1 && r.LANES[s.lane] && P.lanesOn.includes(s.lane))
+    const hid = P.chBlock || {};
+    const ranked = SHORTS.filter((s) => !seen[s.id] && P.likes[s.id] !== -1 && !hid[s.ch] && r.LANES[s.lane] && P.lanesOn.includes(s.lane))
       .map((s) => [s, r.score(s, T)]);
     // mix it up: a channel never shows twice within three shorts (if anything else is left),
     // and each time a channel shows up, its next short ranks a little lower
@@ -125,7 +126,7 @@
       const on = P.likes[s.id] === 1, b = box.querySelector(".sv");
       b.setAttribute("aria-pressed", on); b.textContent = on ? "♥" : "♡"; b.nextElementSibling.textContent = on ? "Liked" : "Like";
     } else if (e.target.closest(".nope")) {
-      const P = R().P(); P.likes[s.id] = -1; markSeen(s); R().save(); go(1);
+      const P = R().P(); P.likes[s.id] = -1; if (P.shortsFav) delete P.shortsFav[s.id]; markSeen(s); R().save(); go(1);
     } else if (e.target.closest(".id")) {
       const b = box.querySelector(".id"), p = box.querySelector(".ideabox");
       p.hidden = !p.hidden; b.setAttribute("aria-pressed", !p.hidden);

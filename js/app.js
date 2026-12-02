@@ -64,7 +64,7 @@
     const lane = {}, ch = {}, liked = [];
     const add = (m, k, x) => { m[k] = (m[k] || 0) + x; };
     for (const [id, s] of Object.entries(P.seen)) {
-      const v = META[id]; if (!v) continue;
+      const v = META[id]; if (!v || s.broken) continue; // a broken embed says nothing about your taste
       const w = s.done ? 0.5 : s.skip ? -0.35 : 0.15; // finished = small like, skipped fast = small dislike
       add(lane, v.lane, w); add(ch, v.ch, w); if (s.done) liked.push([v, 0.5]);
     }
@@ -279,7 +279,11 @@
       yt = new YT.Player("yt", {
         host: "https://www.youtube-nocookie.com", videoId: id,
         playerVars: { autoplay: 1, rel: 0, playsinline: 1, modestbranding: 1, iv_load_policy: 3, origin: location.origin, start: Math.floor(start) },
-        events: { onStateChange: (e) => { if (e.data === 0 && S && !S.onRecap) finishItem(true); } }
+        events: {
+          onStateChange: (e) => { if (e.data === 0 && S && !S.onRecap) finishItem(true); },
+          // a video the creator removed or blocked from embedding: skip it quietly and never offer it again
+          onError: () => { if (!S || S.onRecap) return; const v = byId[S.cur]; if (!v || v.type === "original") return; P.seen[v.id] = { at: Date.now(), skip: true, broken: true }; save(); computeNext(); playNext(); }
+        }
       });
     } else { yt.loadVideoById({ videoId: id, startSeconds: Math.floor(start) }); }
   }

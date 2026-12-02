@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400..800&display=swap">
-<link rel="stylesheet" href="css/site.css?v=8">
+<link rel="stylesheet" href="css/site.css?v=9">
 </head>
 <body>
 <header class="bar">
@@ -27,7 +27,7 @@
       <button id="nav-shorts">Shorts</button>
     </nav>
     <button class="sbtn" id="search-btn" aria-label="Search"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M15.5 15.5L21 21" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
-    <span class="avatar sm" aria-hidden="true">JR</span>
+    <button class="avatar sm" id="you-btn" aria-label="Your page: history, likes, saved">JR</button>
   </div>
 </header>
 
@@ -70,10 +70,29 @@
         <h2>For you</h2>
         <div class="timerwrap"><span class="note">Break timer</span><div class="filters" id="timer" role="group" aria-label="Break timer"></div></div>
       </div>
+      <div class="filters chiprow" id="fy-chips" role="group" aria-label="Filter your feed"></div>
       <div class="grid" id="fy-grid"></div>
       <div class="more"><button class="btn" id="fy-more">Show more</button></div>
     </section>
 
+  </div>
+
+  <!-- YOU -->
+  <div id="v-you" hidden>
+    <section class="hello youhead">
+      <div class="who">
+        <span class="avatar" aria-hidden="true">JR</span>
+        <div><h1>You</h1><p class="sub">Your history, likes and saved videos. Everything stays in this browser.</p></div>
+      </div>
+    </section>
+    <section id="hist-sec" hidden>
+      <div class="head"><h2>History</h2><p class="note">Newest first</p></div>
+      <div class="row" id="hist-row"></div>
+    </section>
+    <section id="liked-sec" hidden>
+      <div class="head"><h2>Liked</h2></div>
+      <div class="row" id="liked-row"></div>
+    </section>
     <section id="fav-sec" hidden>
       <div class="head"><h2>Saved</h2></div>
       <div class="grid" id="fav-grid"></div>
@@ -81,11 +100,19 @@
 
     <section>
       <div class="head lib">
-        <h2>Library</h2>
+        <h2>All videos</h2>
         <div class="filters" id="lib-filters"></div>
       </div>
       <div class="grid" id="lib-grid"></div>
     </section>
+
+    <details class="move" id="move">
+      <summary>Use Halftime on another device</summary>
+      <p class="note">Your history lives in this browser. Tap Copy here, then paste the code into this same box on your other phone or laptop. If you add Halftime to your Home Screen, the app keeps its own history too, so do this once to bring yours over.</p>
+      <div class="next"><button class="btn" id="mv-copy">Copy my history</button></div>
+      <textarea id="mv-text" rows="3" placeholder="Paste a history code from your other device" aria-label="History code"></textarea>
+      <div class="next"><button class="btn primary" id="mv-merge">Add it to this device</button><span class="note" id="mv-msg" role="status"></span></div>
+    </details>
   </div>
 
   <!-- SEARCH -->
@@ -155,20 +182,13 @@
     <div class="arrows"><button id="sh-up" aria-label="Previous short">↑</button><button id="sh-down" aria-label="Next short">↓</button></div>
   </div>
 
-  <details class="move" id="move">
-    <summary>Use Halftime on another device</summary>
-    <p class="note">Your history lives in this browser. Tap Copy here, then paste the code into this same box on your other phone or laptop. If you add Halftime to your Home Screen, the app keeps its own history too, so do this once to bring yours over.</p>
-    <div class="next"><button class="btn" id="mv-copy">Copy my history</button></div>
-    <textarea id="mv-text" rows="3" placeholder="Paste a history code from your other device" aria-label="History code"></textarea>
-    <div class="next"><button class="btn primary" id="mv-merge">Add it to this device</button><span class="note" id="mv-msg" role="status"></span></div>
-  </details>
 
   <p class="foot">Videos belong to their creators and play through YouTube's privacy-enhanced player. Recap cards marked "related idea" are written for this app, not quoted from the video. Progress is saved in this browser only.</p>
 </main>
 
-<script src="js/originals.js?v=8"></script>
-<script src="js/app.js?v=8"></script>
-<script src="js/shorts.js?v=8"></script>
+<script src="js/originals.js?v=9"></script>
+<script src="js/app.js?v=9"></script>
+<script src="js/shorts.js?v=9"></script>
 <script src="https://www.youtube.com/iframe_api"></script>
 </body>
 </html>

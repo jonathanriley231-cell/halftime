@@ -307,5 +307,13 @@ body.shorts-on .foot{display:none}
 .chav{--s:72px;background:var(--lc);color:#fff;font-size:30px;font-weight:700;box-shadow:none}
 .chlink{cursor:pointer;border-radius:4px}
 .chlink:hover{color:var(--text);text-decoration:underline;text-underline-offset:3px}
+/* ---------- You page ---------- */
+button.avatar.sm{padding:0;cursor:pointer;font-family:inherit}
+button.avatar.sm:hover{transform:scale(1.06)}
+.youhead{padding-top:28px}
+#v-you .move{margin-top:44px}
+.chiprow{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:-4px -2px 18px;padding:2px}
+.chiprow::-webkit-scrollbar{display:none}
+.chiprow button{white-space:nowrap}
 .foot{color:var(--faint);font-size:12.5px;margin-top:80px;border-top:1px solid var(--line);padding-top:18px;max-width:80ch}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}

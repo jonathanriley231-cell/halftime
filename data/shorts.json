@@ -127,5 +127,15 @@
 {"id":"z154n4aT5bw","lane":"ai","t":"Agent Capability vs Permission","ch":"IBM Technology","sec":25,"date":"2026-12-02","idea":"A smart AI agent isn't automatically safe: keep what it can do separate from what it's allowed to do."},
 {"id":"NgYf2yESVQA","lane":"ai","t":"Terence Tao: I'm also actually quite horrified by the disruption","ch":"Futurelab Studios","sec":63,"date":"2026-12-05"},
 {"id":"9FTA4n8J1h4","lane":"tech","t":"Best way to get a PS5 that ISNT overpriced..","ch":"CarterPCs","sec":27,"date":"2026-12-05"},
-{"id":"3tjFCYHkrzA","lane":"sports","t":"The only one who could end the Patriots dynasty was themselves","ch":"Secret Base","sec":138,"date":"2026-12-04"}
+{"id":"3tjFCYHkrzA","lane":"sports","t":"The only one who could end the Patriots dynasty was themselves","ch":"Secret Base","sec":138,"date":"2026-12-04"},
+{"id":"8gkScGreQ6Q","lane":"ai","t":"Your AI Lies About Being Done","ch":"Tech With Tim","sec":53,"date":"2026-12-12","idea":"Give your AI agent a real test to pass, or it will grade its own homework and say it's done."},
+{"id":"pFhlKbGgIYQ","lane":"ai","t":"Let Your AI Interview You First","ch":"Tech With Tim","sec":59,"date":"2026-12-11","idea":"Ask the AI to interview you before it builds, so it learns the details you'd never think to mention."},
+{"id":"Jv5eBJFiDZo","lane":"ai","t":"Terence Tao: A Riemann proof no human can explain yet. That's never happened before","ch":"Futurelab Studios","sec":58,"date":"2026-12-12","idea":"Terence Tao says an AI proof of the Riemann hypothesis exists that no human can explain yet."},
+{"id":"nnzeEXiyIF4","lane":"health","t":"Jensen Huang: Hinton said stop training radiologists. It didn't happen","ch":"Futurelab Studios","sec":55,"date":"2026-12-12","idea":"Hinton warned we should stop training radiologists because of AI; Jensen Huang points out that it didn't happen."},
+{"id":"FRxrnyYaNuc","lane":"ai","t":"16 ants on a circle","ch":"3Blue1Brown","sec":46,"date":"2026-12-11"},
+{"id":"7FZKSXT3EVo","lane":"ai","t":"The ONE file every Claude user needs","ch":"Luke Barousse","sec":175,"date":"2026-12-10","idea":"A CLAUDE.md file gives Claude Code standing instructions, either globally or per project."},
+{"id":"9R_77y3oJR4","lane":"ai","t":"Stop repeating yourself: turn repeated prompts into skills","ch":"Luke Barousse","sec":175,"date":"2026-12-11","idea":"When you keep typing the same directions, package them into a skill you can run as a slash command."},
+{"id":"WWlRvXSKaM0","lane":"act","t":"How to DEMONSTRATE communication skills","ch":"Etched Actuarial","sec":56,"date":"2026-12-10","idea":"Actuarial employers want communication skills, so build real experiences you can use as interview examples."},
+{"id":"J2__mDyrqs8","lane":"ai","t":"How to hack the world (theoretically) #cybersecurity #math #computerscience","ch":"AI News & Strategy Daily | Nate B Jones","sec":116,"date":"2026-12-05","idea":"Most internet encryption assumes checking an answer is much easier than finding one, which is the unproven P vs NP question."},
+{"id":"-jw9qwe8ea4","lane":"tech","t":"Why EVERY business asks you for a tip..","ch":"CarterPCs","sec":26,"date":"2026-12-12"}
 ]

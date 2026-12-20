@@ -137,5 +137,15 @@
 {"id":"9R_77y3oJR4","lane":"ai","t":"Stop repeating yourself: turn repeated prompts into skills","ch":"Luke Barousse","sec":175,"date":"2026-12-11","idea":"When you keep typing the same directions, package them into a skill you can run as a slash command."},
 {"id":"WWlRvXSKaM0","lane":"act","t":"How to DEMONSTRATE communication skills","ch":"Etched Actuarial","sec":56,"date":"2026-12-10","idea":"Actuarial employers want communication skills, so build real experiences you can use as interview examples."},
 {"id":"J2__mDyrqs8","lane":"ai","t":"How to hack the world (theoretically) #cybersecurity #math #computerscience","ch":"AI News & Strategy Daily | Nate B Jones","sec":116,"date":"2026-12-05","idea":"Most internet encryption assumes checking an answer is much easier than finding one, which is the unproven P vs NP question."},
-{"id":"-jw9qwe8ea4","lane":"tech","t":"Why EVERY business asks you for a tip..","ch":"CarterPCs","sec":26,"date":"2026-12-12"}
+{"id":"-jw9qwe8ea4","lane":"tech","t":"Why EVERY business asks you for a tip..","ch":"CarterPCs","sec":26,"date":"2026-12-12"},
+{"id":"cL1X4Gkc678","lane":"ai","t":"What the heck is a plugin? 🔌","ch":"Luke Barousse","sec":171,"date":"2026-12-15","idea":"A Claude Code plugin is one install that bundles skills, subagents, hooks and connectors."},
+{"id":"dSfNz329KgQ","lane":"ai","t":"The Claude setting nobody talks about: 🪝 Hooks","ch":"Luke Barousse","sec":173,"date":"2026-12-14","idea":"CLAUDE.md isn't always obeyed, but a hook runs every time, like one that blocks DROP and DELETE commands."},
+{"id":"nQrhWk8Hw5Y","lane":"ai","t":"Terence Tao: Maths is the hardest subject for humans and almost the easiest task for AI","ch":"Futurelab Studios","sec":103,"date":"2026-12-19","idea":"Math is hard for people but almost easy for AI, because answers are easy to check."},
+{"id":"z8YHlMc3luo","lane":"ai","t":"The Habit That Makes Beginners Fast","ch":"Tech With Tim","sec":53,"date":"2026-12-19","idea":"Read code line by line and predict what it will do before you run it."},
+{"id":"zb3XLKSObSU","lane":"tech","t":"Why don’t iPhones have reverse wireless charging yet??","ch":"CarterPCs","sec":32,"date":"2026-12-19"},
+{"id":"K9CqZKsR8gs","lane":"tech","t":"Can ChatGPT’s SMARTEST AI model reconstruct this image??","ch":"CarterPCs","sec":24,"date":"2026-12-19"},
+{"id":"K2M6u0ajzVY","lane":"health","t":"Ohio Measles Death Reported, FDA Approves Blood Test for Cancer, UnitedHealth Case Dismissed","ch":"KFF Health News","sec":56,"date":"2026-12-18","idea":"A judge threw out a case accusing UnitedHealth of overbilling Medicare by more than $2 billion."},
+{"id":"yliaj06UIgY","lane":"act","t":"How to Talk Like an Actuary During Interviews","ch":"Etched Actuarial","sec":50,"date":"2026-12-17","idea":"Knowing terms like reserves and loss ratios helps you stand out in entry-level actuarial interviews."},
+{"id":"SNjSuSRVZJ4","lane":"sports","t":"DECADE Venn Diagrams","ch":"DECADE by Scott Fawcett","sec":66,"date":"2026-12-16"},
+{"id":"fsfCnQgGFJY","lane":"sports","t":"Davante Adams' career-year makes no sense","ch":"Secret Base","sec":134,"date":"2026-12-16"}
 ]
